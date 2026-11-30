@@ -1,12 +1,15 @@
 // 전시할 부품 목록과, 목록을 읽어 그릴 수 있는 상태로 만드는 함수.
 #pragma once
 
+#include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/scene/Transform.h"
 
 #include <glm/vec2.hpp>
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -31,3 +34,11 @@ std::vector<ExhibitSpec> exhibitSpecs();
 // OBJ 를 읽어 GPU 에 올리고 바닥에 놓는다. 읽지 못한 부품은 로그를 남기고 1 m 상자로 대신한다.
 // 주의: Mesh 를 만들므로 GL 컨텍스트가 있어야 한다.
 std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs);
+
+struct ExhibitHit {
+    std::size_t index = 0;
+    float distance = 0.0f;  // 광선 시작점에서 맞은 곳까지의 t
+};
+
+// 광선에 가장 먼저 맞는 부품. 지금은 부품의 월드 AABB 로 검사한다.
+std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray);

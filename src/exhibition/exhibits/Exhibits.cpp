@@ -54,3 +54,16 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
     }
     return exhibits;
 }
+
+std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray)
+{
+    std::optional<ExhibitHit> nearest;
+    for (std::size_t i = 0; i < exhibits.size(); ++i) {
+        const Aabb worldBounds = exhibits[i].mesh.bounds().transformed(exhibits[i].transform.matrix());
+        const std::optional<float> distance = intersect(ray, worldBounds);
+        if (distance.has_value() && (!nearest.has_value() || *distance < nearest->distance)) {
+            nearest = ExhibitHit{i, *distance};
+        }
+    }
+    return nearest;
+}

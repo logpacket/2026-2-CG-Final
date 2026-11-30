@@ -4,7 +4,9 @@
 #include "engine/gfx/GlCheck.h"
 
 #include <GLFW/glfw3.h>
+#include <glm/common.hpp>
 #include <glm/mat4x4.hpp>
+#include <glm/matrix.hpp>
 
 namespace {
 
@@ -12,6 +14,26 @@ constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
 constexpr const char* kWindowTitle = "Interactive 3D Virtual Exhibition";
 constexpr float kFloorSizeMeters = 24.0f;
+
+constexpr float kOrbitRadiansPerPixel = 0.005f;
+constexpr float kPanSpeedPerDistance = 0.5f;  // 1초에 카메라 거리의 절반만큼 움직인다. 멀리서 볼수록 빠르다
+
+constexpr glm::vec3 kHighlightColor{1.0f, 0.85f, 0.4f};
+constexpr float kHighlightAmount = 0.45f;
+
+// 부품 위치가 바닥 밖으로 나가지 않게 한다.
+glm::vec3 clampToFloor(const glm::vec3& position)
+{
+    constexpr float kHalfSize = kFloorSizeMeters * 0.5f;
+    return {glm::clamp(position.x, -kHalfSize, kHalfSize), position.y,
+            glm::clamp(position.z, -kHalfSize, kHalfSize)};
+}
+
+Material highlighted(Material material)
+{
+    material.baseColor = glm::mix(material.baseColor, kHighlightColor, kHighlightAmount);
+    return material;
+}
 
 }  // namespace
 
@@ -34,13 +56,22 @@ void App::run()
         timer_.tick(glfwGetTime());
         imgui_.beginFrame();
 
-        handleKeys();
+        update();
         render();
         drawUi();
 
         imgui_.endFrame();
         window_.swapBuffers();
     }
+}
+
+void App::update()
+{
+    handleKeys();
+    const InputState& input = window_.input();
+    updateCamera(input);
+    orbitCamera_.apply(camera_);
+    updateDrag(input);
 }
 
 void App::handleKeys()
@@ -59,13 +90,68 @@ void App::handleKeys()
     f1WasDown_ = f1Down;
 }
 
+void App::updateCamera(const InputState& input)
+{
+    if (!imgui_.wantsKeyboard()) {
+        const float panMeters = kPanSpeedPerDistance * orbitCamera_.distanceMeters() * timer_.deltaSeconds();
+        orbitCamera_.pan(input.moveAxes, panMeters);
+    }
+    // 드래그는 시작한 곳으로 판단한다. 3D 화면에서 시작했으면 커서가 ImGui 창 위로 지나가도 이어진다.
+    if (input.rightButton.pressed && !imgui_.wantsMouse()) {
+        orbiting_ = true;
+    }
+    if (!input.rightButton.down) {
+        orbiting_ = false;
+    }
+    if (orbiting_) {
+        orbitCamera_.orbit(-input.cursorDeltaWindow.x * kOrbitRadiansPerPixel,
+                           input.cursorDeltaWindow.y * kOrbitRadiansPerPixel);
+    }
+    if (!imgui_.wantsMouse()) {
+        orbitCamera_.zoom(input.scrollSteps);
+    }
+}
+
+void App::updateDrag(const InputState& input)
+{
+    if (input.leftButton.pressed && !imgui_.wantsMouse()) {
+        grabUnderCursor(input);
+    }
+    if (input.leftButton.released) {
+        dragger_.release();
+    }
+    const std::optional<std::size_t> grabbed = dragger_.grabbedIndex();
+    if (!grabbed.has_value()) {
+        return;
+    }
+    const std::optional<glm::vec3> target = dragger_.dragTo(cursorRay(input));
+    if (target.has_value()) {
+        exhibits_[*grabbed].transform.position = clampToFloor(*target);
+    }
+}
+
+void App::grabUnderCursor(const InputState& input)
+{
+    const Ray ray = cursorRay(input);
+    const std::optional<ExhibitHit> hit = pickExhibit(exhibits_, ray);
+    if (!hit.has_value()) {
+        selected_.reset();
+        dragger_.release();
+        return;
+    }
+    selected_ = hit->index;
+    dragger_.grab(hit->index, ray.at(hit->distance), exhibits_[hit->index].transform.position);
+}
+
 void App::render()
 {
     // 창 크기가 바뀌어도 매 프레임 현재 크기로 뷰포트와 화면 비율을 맞춘다.
     renderer_.beginFrame(camera_, lighting_, window_.framebufferSize(), settings_.clearColor);
     renderer_.draw(floor_, floorMaterial_, glm::mat4(1.0f));
-    for (const Exhibit& exhibit : exhibits_) {
-        renderer_.draw(exhibit.mesh, exhibit.material, exhibit.transform.matrix());
+    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+        const Exhibit& exhibit = exhibits_[i];
+        const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
+        renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
     }
     VE_GL_CHECK();  // 어디서 났는지 모르는 GL 오류를 매 프레임 한 번 잡는다
 }
@@ -84,4 +170,17 @@ void App::drawUi()
     if (settings_.vsync != window_.isVSync()) {
         window_.setVSync(settings_.vsync);
     }
+}
+
+Ray App::cursorRay(const InputState& input) const
+{
+    const glm::mat4 viewProjection = camera_.projection(aspectRatio()) * camera_.view();
+    const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
+    return rayThroughNdc(ndc, glm::inverse(viewProjection));
+}
+
+float App::aspectRatio() const
+{
+    const glm::ivec2 size = window_.framebufferSize();
+    return size.y > 0 ? static_cast<float>(size.x) / static_cast<float>(size.y) : 1.0f;
 }

@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -17,6 +18,17 @@ constexpr int kMsaaSamples = 4;
 void onGlfwError(int code, const char* description)
 {
     std::fprintf(stderr, "[GLFW] error %d: %s\n", code, description);
+}
+
+bool isKeyDown(GLFWwindow* window, int key)
+{
+    return glfwGetKey(window, key) == GLFW_PRESS;
+}
+
+// positiveKey 만 누르면 1, negativeKey 만 누르면 -1, 둘 다 누르거나 안 누르면 0
+float keyAxis(GLFWwindow* window, int positiveKey, int negativeKey)
+{
+    return (isKeyDown(window, positiveKey) ? 1.0f : 0.0f) - (isKeyDown(window, negativeKey) ? 1.0f : 0.0f);
 }
 
 }  // namespace
@@ -42,6 +54,8 @@ Window::Window(int width, int height, const std::string& title)
         throw std::runtime_error("Failed to create window. Does the GPU support OpenGL 4.1 Core?");
     }
     glfwMakeContextCurrent(window_);
+    glfwSetWindowUserPointer(window_, this);
+    glfwSetScrollCallback(window_, onScroll);
 
     if (gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress)) == 0) {
         glfwDestroyWindow(window_);
@@ -73,6 +87,7 @@ void Window::requestClose()
 void Window::pollEvents()
 {
     glfwPollEvents();
+    updateInput();
 }
 
 void Window::waitEvents()
@@ -98,8 +113,39 @@ glm::ivec2 Window::framebufferSize() const
     return size;
 }
 
+glm::ivec2 Window::windowSize() const
+{
+    glm::ivec2 size(0);
+    glfwGetWindowSize(window_, &size.x, &size.y);
+    return size;
+}
+
 bool Window::isMinimized() const
 {
     const glm::ivec2 size = framebufferSize();
     return size.x == 0 || size.y == 0;
+}
+
+void Window::updateInput()
+{
+    glm::dvec2 cursor(0.0);
+    glfwGetCursorPos(window_, &cursor.x, &cursor.y);
+    const glm::vec2 cursorWindow(cursor);
+    input_.cursorDeltaWindow = cursorKnown_ ? cursorWindow - input_.cursorWindow : glm::vec2(0.0f);
+    input_.cursorWindow = cursorWindow;
+    cursorKnown_ = true;
+
+    input_.scrollSteps = std::exchange(pendingScrollSteps_, 0.0f);
+    input_.leftButton =
+        nextButtonState(input_.leftButton, glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
+    input_.rightButton = nextButtonState(input_.rightButton,
+                                         glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS);
+    input_.moveAxes =
+        glm::vec2(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
+}
+
+void Window::onScroll(GLFWwindow* window, double /*xOffset*/, double yOffset)
+{
+    auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
+    self->pendingScrollSteps_ += static_cast<float>(yOffset);
 }
