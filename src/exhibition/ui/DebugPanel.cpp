@@ -20,6 +20,7 @@ void drawDebugPanel(const DebugPanelInfo& info, DebugPanelSettings& settings)
     ImGui::Separator();
     ImGui::ColorEdit3("Clear color", glm::value_ptr(settings.clearColor));
     ImGui::Checkbox("VSync", &settings.vsync);
+    ImGui::Checkbox("Collision", &settings.collisionEnabled);
     ImGui::Checkbox("Show ImGui demo", &settings.showImGuiDemo);
     ImGui::Separator();
     ImGui::TextDisabled("RMB drag: orbit | Wheel: zoom | WASD: pan");

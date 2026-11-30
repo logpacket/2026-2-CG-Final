@@ -1,12 +1,15 @@
 // 전시할 부품 목록과, 목록을 읽어 그릴 수 있는 상태로 만드는 함수.
 #pragma once
 
+#include "core/geometry/Bvh.h"
 #include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
+#include "engine/interaction/MoveResolver.h"
 #include "engine/scene/Transform.h"
 
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 
 #include <cstddef>
 #include <optional>
@@ -24,6 +27,7 @@ struct ExhibitSpec {
 // 불러와서 GPU 에 올린 부품
 struct Exhibit {
     Mesh mesh;
+    Bvh bvh;  // 피킹과 충돌 검사에 쓰는 모델 좌표계의 BVH
     Material material;
     Transform transform;
 };
@@ -40,5 +44,11 @@ struct ExhibitHit {
     float distance = 0.0f;  // 광선 시작점에서 맞은 곳까지의 t
 };
 
-// 광선에 가장 먼저 맞는 부품. 지금은 부품의 월드 AABB 로 검사한다.
+// 광선에 가장 먼저 맞는 부품. 부품의 표면(삼각형)에 맞아야 한다.
 std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray);
+
+// index 번 부품을 candidate 위치·회전·크기로 놓았을 때 다른 부품과 겹치는지
+bool collidesWithOthers(const std::vector<Exhibit>& exhibits, std::size_t index, const Transform& candidate);
+
+// index 번 부품을 target 위치로 옮기되, 다른 부품과 겹치지 않게 한다 (resolveMove 참고).
+MoveResult moveExhibit(std::vector<Exhibit>& exhibits, std::size_t index, const glm::vec3& target);

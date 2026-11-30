@@ -52,6 +52,7 @@ private:
     bool orbiting_ = false;  // 3D 화면에서 시작한 오른쪽 드래그 중이다
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
+    bool moveBlocked_ = false;  // 이번 드래그가 다른 부품에 막혀 있다
 
     Lighting lighting_;
     Material floorMaterial_{{0.20f, 0.21f, 0.23f}, 0.0f, 0.9f};

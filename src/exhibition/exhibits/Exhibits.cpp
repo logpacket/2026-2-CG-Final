@@ -5,6 +5,9 @@
 #include "core/geometry/Primitives.h"
 
 #include <glm/gtc/quaternion.hpp>
+#include <glm/mat4x4.hpp>
+#include <glm/matrix.hpp>
+#include <glm/vec4.hpp>
 
 #include <cstdio>
 #include <stdexcept>
@@ -23,6 +26,14 @@ MeshData loadMeshOrBox(const std::string& objPath)
         std::fprintf(stderr, "[Exhibits] %s (drawing a box instead)\n", error.what());
         return makeBox(glm::vec3(kFallbackBoxMeters));
     }
+}
+
+// 월드 광선을 모델 좌표계로 옮긴다. 방향을 정규화하지 않으므로 거리 t 가 월드와 같다.
+Ray toModel(const Ray& rayWorld, const glm::mat4& model)
+{
+    const glm::mat4 modelFromWorld = glm::inverse(model);
+    return {glm::vec3(modelFromWorld * glm::vec4(rayWorld.origin, 1.0f)),
+            glm::vec3(modelFromWorld * glm::vec4(rayWorld.direction, 0.0f))};
 }
 
 }  // namespace
@@ -46,11 +57,13 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
     std::vector<Exhibit> exhibits;
     exhibits.reserve(specs.size());
     for (const ExhibitSpec& spec : specs) {
-        Mesh mesh(loadMeshOrBox(spec.objPath));
+        const MeshData data = loadMeshOrBox(spec.objPath);
+        Mesh mesh(data);
+        Bvh bvh(data);
         Transform transform;
         transform.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
         placeOnFloor(transform, mesh.bounds(), spec.floorPositionXZ);
-        exhibits.push_back({std::move(mesh), spec.material, transform});
+        exhibits.push_back({std::move(mesh), std::move(bvh), spec.material, transform});
     }
     return exhibits;
 }
@@ -59,11 +72,48 @@ std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, cons
 {
     std::optional<ExhibitHit> nearest;
     for (std::size_t i = 0; i < exhibits.size(); ++i) {
-        const Aabb worldBounds = exhibits[i].mesh.bounds().transformed(exhibits[i].transform.matrix());
-        const std::optional<float> distance = intersect(ray, worldBounds);
+        const glm::mat4 model = exhibits[i].transform.matrix();
+        // 월드 AABB 에도 안 맞으면 삼각형까지 볼 필요가 없다.
+        if (!intersect(ray, exhibits[i].mesh.bounds().transformed(model)).has_value()) {
+            continue;
+        }
+        const std::optional<float> distance = raycast(exhibits[i].bvh, toModel(ray, model));
         if (distance.has_value() && (!nearest.has_value() || *distance < nearest->distance)) {
             nearest = ExhibitHit{i, *distance};
         }
     }
     return nearest;
+}
+
+bool collidesWithOthers(const std::vector<Exhibit>& exhibits, std::size_t index, const Transform& candidate)
+{
+    const Exhibit& moving = exhibits[index];
+    const glm::mat4 movingModel = candidate.matrix();
+    const Aabb movingBounds = moving.mesh.bounds().transformed(movingModel);
+    for (std::size_t i = 0; i < exhibits.size(); ++i) {
+        if (i == index) {
+            continue;
+        }
+        const glm::mat4 otherModel = exhibits[i].transform.matrix();
+        if (!movingBounds.overlaps(exhibits[i].mesh.bounds().transformed(otherModel))) {
+            continue;
+        }
+        if (intersects(moving.bvh, movingModel, exhibits[i].bvh, otherModel)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+MoveResult moveExhibit(std::vector<Exhibit>& exhibits, std::size_t index, const glm::vec3& target)
+{
+    Transform& transform = exhibits[index].transform;
+    const MoveResult result =
+        resolveMove(transform.position, target, [&exhibits, index, &transform](const glm::vec3& position) {
+            Transform candidate = transform;
+            candidate.position = position;
+            return collidesWithOthers(exhibits, index, candidate);
+        });
+    transform.position = result.position;
+    return result;
 }

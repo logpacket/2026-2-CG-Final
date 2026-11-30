@@ -18,7 +18,8 @@ constexpr float kFloorSizeMeters = 24.0f;
 constexpr float kOrbitRadiansPerPixel = 0.005f;
 constexpr float kPanSpeedPerDistance = 0.5f;  // 1초에 카메라 거리의 절반만큼 움직인다. 멀리서 볼수록 빠르다
 
-constexpr glm::vec3 kHighlightColor{1.0f, 0.85f, 0.4f};
+constexpr glm::vec3 kSelectedColor{1.0f, 0.85f, 0.4f};
+constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};  // 다른 부품에 막혀 원하는 곳까지 못 갔다
 constexpr float kHighlightAmount = 0.45f;
 
 // 부품 위치가 바닥 밖으로 나가지 않게 한다.
@@ -29,9 +30,9 @@ glm::vec3 clampToFloor(const glm::vec3& position)
             glm::clamp(position.z, -kHalfSize, kHalfSize)};
 }
 
-Material highlighted(Material material)
+Material highlighted(Material material, const glm::vec3& color)
 {
-    material.baseColor = glm::mix(material.baseColor, kHighlightColor, kHighlightAmount);
+    material.baseColor = glm::mix(material.baseColor, color, kHighlightAmount);
     return material;
 }
 
@@ -119,14 +120,21 @@ void App::updateDrag(const InputState& input)
     }
     if (input.leftButton.released) {
         dragger_.release();
+        moveBlocked_ = false;
     }
     const std::optional<std::size_t> grabbed = dragger_.grabbedIndex();
     if (!grabbed.has_value()) {
         return;
     }
     const std::optional<glm::vec3> target = dragger_.dragTo(cursorRay(input));
-    if (target.has_value()) {
+    if (!target.has_value()) {
+        return;
+    }
+    if (settings_.collisionEnabled) {
+        moveBlocked_ = moveExhibit(exhibits_, *grabbed, clampToFloor(*target)).blocked;
+    } else {
         exhibits_[*grabbed].transform.position = clampToFloor(*target);
+        moveBlocked_ = false;
     }
 }
 
@@ -150,7 +158,9 @@ void App::render()
     renderer_.draw(floor_, floorMaterial_, glm::mat4(1.0f));
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
-        const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
+        const Material material =
+            selected_ == i ? highlighted(exhibit.material, moveBlocked_ ? kBlockedColor : kSelectedColor)
+                           : exhibit.material;
         renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
     }
     VE_GL_CHECK();  // 어디서 났는지 모르는 GL 오류를 매 프레임 한 번 잡는다
