@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -27,7 +28,7 @@ std::string readFile(const std::string& path)
 
 std::string fileName(const std::string& path)
 {
-    return path.substr(path.find_last_of("/\\") + 1);
+    return std::filesystem::path(path).filename().string();
 }
 
 std::string shaderLog(GLuint shader)
@@ -52,35 +53,49 @@ std::string programLog(GLuint program)
     return log;
 }
 
-GLuint compileStage(GLenum stage, const std::string& path)
-{
-    const std::string source = readFile(path);
-    const char* text = source.c_str();
-    const GLuint shader = glCreateShader(stage);
-    glShaderSource(shader, 1, &text, nullptr);
-    glCompileShader(shader);
+// 컴파일한 셰이더 단계(vert 또는 frag) 하나를 소유한다. 링크에만 잠깐 쓰고 범위를 벗어나면 지운다.
+// 주의: 생성자가 예외를 던지면 소멸자가 불리지 않으므로, 실패할 때는 생성자 안에서 직접 지운다.
+class ShaderStage {
+public:
+    ShaderStage(GLenum stage, const std::string& path)
+    {
+        const std::string source = readFile(path);
+        const char* text = source.c_str();
+        id_ = glCreateShader(stage);
+        glShaderSource(id_, 1, &text, nullptr);
+        glCompileShader(id_);
 
-    GLint compiled = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
-    if (compiled == GL_FALSE) {
-        const std::string log = shaderLog(shader);
-        glDeleteShader(shader);
-        throw std::runtime_error(path + ": shader compile failed\n" + log);
+        GLint compiled = GL_FALSE;
+        glGetShaderiv(id_, GL_COMPILE_STATUS, &compiled);
+        if (compiled == GL_FALSE) {
+            const std::string log = shaderLog(id_);
+            glDeleteShader(id_);
+            throw std::runtime_error(path + ": shader compile failed\n" + log);
+        }
     }
-    return shader;
-}
+    ~ShaderStage() { glDeleteShader(id_); }
 
-GLuint linkProgram(GLuint vertex, GLuint fragment, const std::string& name)
+    ShaderStage(const ShaderStage&) = delete;
+    ShaderStage& operator=(const ShaderStage&) = delete;
+    ShaderStage(ShaderStage&&) = delete;
+    ShaderStage& operator=(ShaderStage&&) = delete;
+
+    GLuint id() const { return id_; }
+
+private:
+    GLuint id_ = 0;
+};
+
+// 두 단계를 링크한 프로그램을 돌려준다. 단계 객체는 부른 쪽이 계속 소유한다.
+GLuint linkProgram(const ShaderStage& vertex, const ShaderStage& fragment, const std::string& name)
 {
     const GLuint program = glCreateProgram();
-    glAttachShader(program, vertex);
-    glAttachShader(program, fragment);
+    glAttachShader(program, vertex.id());
+    glAttachShader(program, fragment.id());
     glLinkProgram(program);
-    // 링크가 끝나면 셰이더 객체는 필요 없다.
-    glDetachShader(program, vertex);
-    glDetachShader(program, fragment);
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
+    // 링크가 끝나면 단계 객체는 필요 없으므로 떼어 둔다. 지우는 것은 ShaderStage 소멸자가 한다.
+    glDetachShader(program, vertex.id());
+    glDetachShader(program, fragment.id());
 
     GLint linked = GL_FALSE;
     glGetProgramiv(program, GL_LINK_STATUS, &linked);
@@ -97,14 +112,8 @@ GLuint linkProgram(GLuint vertex, GLuint fragment, const std::string& name)
 Shader::Shader(const std::string& vertexPath, const std::string& fragmentPath)
     : name_(fileName(vertexPath) + " + " + fileName(fragmentPath))
 {
-    const GLuint vertex = compileStage(GL_VERTEX_SHADER, vertexPath);
-    GLuint fragment = 0;
-    try {
-        fragment = compileStage(GL_FRAGMENT_SHADER, fragmentPath);
-    } catch (...) {
-        glDeleteShader(vertex);
-        throw;
-    }
+    const ShaderStage vertex(GL_VERTEX_SHADER, vertexPath);
+    const ShaderStage fragment(GL_FRAGMENT_SHADER, fragmentPath);
     program_ = linkProgram(vertex, fragment, name_);
     findUniforms();
     VE_GL_CHECK();
@@ -137,27 +146,27 @@ void Shader::bind() const
     glUseProgram(program_);
 }
 
-void Shader::setMat4(const std::string& name, const glm::mat4& value) const
+void Shader::setMat4(const std::string& name, const glm::mat4& value)
 {
     glProgramUniformMatrix4fv(program_, location(name), 1, GL_FALSE, glm::value_ptr(value));
 }
 
-void Shader::setMat3(const std::string& name, const glm::mat3& value) const
+void Shader::setMat3(const std::string& name, const glm::mat3& value)
 {
     glProgramUniformMatrix3fv(program_, location(name), 1, GL_FALSE, glm::value_ptr(value));
 }
 
-void Shader::setVec3(const std::string& name, const glm::vec3& value) const
+void Shader::setVec3(const std::string& name, const glm::vec3& value)
 {
     glProgramUniform3fv(program_, location(name), 1, glm::value_ptr(value));
 }
 
-void Shader::setFloat(const std::string& name, float value) const
+void Shader::setFloat(const std::string& name, float value)
 {
     glProgramUniform1f(program_, location(name), value);
 }
 
-void Shader::setInt(const std::string& name, int value) const
+void Shader::setInt(const std::string& name, int value)
 {
     glProgramUniform1i(program_, location(name), value);
 }

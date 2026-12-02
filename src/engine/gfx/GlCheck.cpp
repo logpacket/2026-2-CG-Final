@@ -3,6 +3,7 @@
 #include <glad/glad.h>
 
 #include <cstdio>
+#include <filesystem>
 #include <set>
 #include <string>
 #include <utility>
@@ -27,18 +28,6 @@ const char* errorName(GLenum error)
     }
 }
 
-// 로그에는 경로 없이 파일 이름만 쓴다.
-const char* fileName(const char* path)
-{
-    const char* name = path;
-    for (const char* c = path; *c != '\0'; ++c) {
-        if (*c == '/' || *c == '\\') {
-            name = c + 1;
-        }
-    }
-    return name;
-}
-
 }  // namespace
 
 void checkGlErrors(const char* file, int line)
@@ -47,7 +36,9 @@ void checkGlErrors(const char* file, int line)
     static std::set<std::pair<std::string, int>> reported;
     for (GLenum error = glGetError(); error != GL_NO_ERROR; error = glGetError()) {
         if (reported.emplace(file, line).second) {
-            std::fprintf(stderr, "[GL] %s at %s:%d\n", errorName(error), fileName(file), line);
+            // 로그에는 경로 없이 파일 이름만 쓴다.
+            const std::string name = std::filesystem::path(file).filename().string();
+            std::fprintf(stderr, "[GL] %s at %s:%d\n", errorName(error), name.c_str(), line);
         }
     }
 }
