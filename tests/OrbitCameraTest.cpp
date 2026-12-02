@@ -17,8 +17,7 @@ TEST_CASE(orbitCameraWithZeroYawLooksFromPlusZ)
     const glm::vec3 expected(0.0f, 1.0f + 10.0f * std::sin(0.5f), 10.0f * std::cos(0.5f));
     CHECK_VEC3_NEAR(orbit.position(), expected, kEpsilon);
 
-    Camera camera;
-    orbit.apply(camera);
+    const Camera camera = orbit.camera();
     CHECK_VEC3_NEAR(camera.position, expected, kEpsilon);
     CHECK_VEC3_NEAR(camera.target, glm::vec3(0.0f, 1.0f, 0.0f), kEpsilon);
 }

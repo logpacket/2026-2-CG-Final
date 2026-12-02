@@ -1,20 +1,20 @@
 #include "engine/interaction/PartDragger.h"
 
-void PartDragger::grab(std::size_t index, const glm::vec3& grabPointWorld, const glm::vec3& partPosition)
+void PartDragger::grab(const glm::vec3& grabPointWorld, const glm::vec3& partPositionWorld)
 {
-    index_ = index;
+    isGrabbing_ = true;
     grabHeight_ = grabPointWorld.y;
-    offsetFromGrabPoint_ = partPosition - grabPointWorld;
+    offsetFromGrabPoint_ = partPositionWorld - grabPointWorld;
 }
 
 void PartDragger::release()
 {
-    index_.reset();
+    isGrabbing_ = false;
 }
 
 std::optional<glm::vec3> PartDragger::dragTo(const Ray& cursorRay) const
 {
-    if (!index_.has_value()) {
+    if (!isGrabbing_) {
         return std::nullopt;
     }
     const std::optional<float> t = intersectHorizontalPlane(cursorRay, grabHeight_);

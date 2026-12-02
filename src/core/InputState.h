@@ -1,4 +1,4 @@
-// 한 프레임의 마우스·키보드 입력. GLFW 없이 값만 담아서, 입력을 쓰는 로직을 창 없이 테스트할 수 있다.
+// 한 프레임의 마우스 입력. GLFW 없이 값만 담아서, 입력을 쓰는 로직을 창 없이 테스트할 수 있다.
 #pragma once
 
 #include <glm/vec2.hpp>
@@ -15,7 +15,6 @@ struct InputState {
     float scrollSteps = 0.0f;           // 휠을 위로 굴리면 +
     ButtonState leftButton;
     ButtonState rightButton;
-    glm::vec2 moveAxes{0.0f};  // WASD. x = D - A, y = W - S (각각 -1 ~ 1)
 };
 
 // 지난 프레임의 상태와 지금 눌려 있는지로 이번 프레임의 버튼 상태를 만든다.

@@ -3,6 +3,7 @@
 #include "core/geometry/Primitives.h"
 #include "engine/gfx/GlCheck.h"
 #include "engine/gfx/Material.h"
+#include "engine/scene/Camera.h"
 
 #include <GLFW/glfw3.h>
 #include <glm/common.hpp>
@@ -23,6 +24,12 @@ constexpr float kPanSpeedPerDistance = 0.5f;  // 1초에 카메라 거리의 절
 
 constexpr glm::vec3 kHighlightColor{1.0f, 0.85f, 0.4f};
 constexpr float kHighlightAmount = 0.45f;
+
+// positiveKey 만 누르면 1, negativeKey 만 누르면 -1, 둘 다 누르거나 안 누르면 0
+float keyAxis(const Window& window, int positiveKey, int negativeKey)
+{
+    return (window.isKeyDown(positiveKey) ? 1.0f : 0.0f) - (window.isKeyDown(negativeKey) ? 1.0f : 0.0f);
+}
 
 // 부품 위치가 바닥 밖으로 나가지 않게 한다.
 glm::vec3 clampToFloor(const glm::vec3& position)
@@ -73,7 +80,6 @@ void App::update()
     handleKeys();
     const InputState& input = window_.input();
     updateCamera(input);
-    orbitCamera_.apply(camera_);
     updateDrag(input);
 }
 
@@ -82,11 +88,10 @@ void App::handleKeys()
     if (imgui_.wantsKeyboard()) {
         return;
     }
-    GLFWwindow* window = window_.handle();
-    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
+    if (window_.isKeyDown(GLFW_KEY_ESCAPE)) {
         window_.requestClose();
     }
-    const bool f1Down = glfwGetKey(window, GLFW_KEY_F1) == GLFW_PRESS;
+    const bool f1Down = window_.isKeyDown(GLFW_KEY_F1);
     if (f1Down && !f1WasDown_) {
         showUi_ = !showUi_;
     }
@@ -97,7 +102,10 @@ void App::updateCamera(const InputState& input)
 {
     if (!imgui_.wantsKeyboard()) {
         const float panMeters = kPanSpeedPerDistance * orbitCamera_.distanceMeters() * timer_.deltaSeconds();
-        orbitCamera_.pan(input.moveAxes, panMeters);
+        // WASD: x = D - A (화면 오른쪽), y = W - S (화면 안쪽)
+        const glm::vec2 panAxes(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A),
+                                keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
+        orbitCamera_.pan(panAxes, panMeters);
     }
     // 드래그는 시작한 곳으로 판단한다. 3D 화면에서 시작했으면 커서가 ImGui 창 위로 지나가도 이어진다.
     if (input.rightButton.pressed && !imgui_.wantsMouse()) {
@@ -123,13 +131,13 @@ void App::updateDrag(const InputState& input)
     if (input.leftButton.released) {
         dragger_.release();
     }
-    const std::optional<std::size_t> grabbed = dragger_.grabbedIndex();
-    if (!grabbed.has_value()) {
+    // 집은 부품은 늘 선택된 부품이다 (grabUnderCursor).
+    if (!dragger_.isGrabbing() || !selected_.has_value()) {
         return;
     }
     const std::optional<glm::vec3> target = dragger_.dragTo(cursorRay(input));
     if (target.has_value()) {
-        exhibits_[*grabbed].transform.position = clampToFloor(*target);
+        exhibits_[*selected_].transform.position = clampToFloor(*target);
     }
 }
 
@@ -143,13 +151,13 @@ void App::grabUnderCursor(const InputState& input)
         return;
     }
     selected_ = hit->index;
-    dragger_.grab(hit->index, ray.at(hit->distance), exhibits_[hit->index].transform.position);
+    dragger_.grab(ray.at(hit->distance), exhibits_[hit->index].transform.position);
 }
 
 void App::render()
 {
     // 창 크기가 바뀌어도 매 프레임 현재 크기로 뷰포트와 화면 비율을 맞춘다.
-    renderer_.beginFrame(camera_, lighting_, window_.framebufferSize(), settings_.clearColor);
+    renderer_.beginFrame(orbitCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
     renderer_.draw(floor_, kFloorMaterial, glm::mat4(1.0f));
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
@@ -178,13 +186,8 @@ void App::drawUi()
 
 Ray App::cursorRay(const InputState& input) const
 {
-    const glm::mat4 viewProjection = camera_.projection(aspectRatio()) * camera_.view();
+    const glm::mat4 viewProjection =
+        orbitCamera_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
     const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
-}
-
-float App::aspectRatio() const
-{
-    const glm::ivec2 size = window_.framebufferSize();
-    return size.y > 0 ? static_cast<float>(size.x) / static_cast<float>(size.y) : 1.0f;
 }

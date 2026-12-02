@@ -20,17 +20,6 @@ void onGlfwError(int code, const char* description)
     std::fprintf(stderr, "[GLFW] error %d: %s\n", code, description);
 }
 
-bool isKeyDown(GLFWwindow* window, int key)
-{
-    return glfwGetKey(window, key) == GLFW_PRESS;
-}
-
-// positiveKey 만 누르면 1, negativeKey 만 누르면 -1, 둘 다 누르거나 안 누르면 0
-float keyAxis(GLFWwindow* window, int positiveKey, int negativeKey)
-{
-    return (isKeyDown(window, positiveKey) ? 1.0f : 0.0f) - (isKeyDown(window, negativeKey) ? 1.0f : 0.0f);
-}
-
 }  // namespace
 
 Window::Window(int width, int height, const std::string& title)
@@ -120,6 +109,11 @@ glm::ivec2 Window::windowSize() const
     return size;
 }
 
+bool Window::isKeyDown(int glfwKey) const
+{
+    return glfwGetKey(window_, glfwKey) == GLFW_PRESS;
+}
+
 bool Window::isMinimized() const
 {
     const glm::ivec2 size = framebufferSize();
@@ -140,8 +134,6 @@ void Window::updateInput()
         nextButtonState(input_.leftButton, glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
     input_.rightButton = nextButtonState(input_.rightButton,
                                          glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS);
-    input_.moveAxes =
-        glm::vec2(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
 }
 
 void Window::onScroll(GLFWwindow* window, double /*xOffset*/, double yOffset)

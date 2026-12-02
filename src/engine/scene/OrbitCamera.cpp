@@ -40,10 +40,12 @@ void OrbitCamera::pan(const glm::vec2& axes, float meters)
     target_ += (right * axes.x + forward * axes.y) * meters;
 }
 
-void OrbitCamera::apply(Camera& camera) const
+Camera OrbitCamera::camera() const
 {
+    Camera camera;
     camera.position = position();
     camera.target = target_;
+    return camera;
 }
 
 glm::vec3 OrbitCamera::position() const

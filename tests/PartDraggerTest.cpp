@@ -17,7 +17,7 @@ Ray rayDownThrough(float x, float z)
 TEST_CASE(nothingGrabbedMeansNoDrag)
 {
     const PartDragger dragger;
-    CHECK(!dragger.grabbedIndex().has_value());
+    CHECK(!dragger.isGrabbing());
     CHECK(!dragger.dragTo(rayDownThrough(1.0f, 1.0f)).has_value());
 }
 
@@ -25,8 +25,8 @@ TEST_CASE(draggedPartKeepsGrabOffsetAndHeight)
 {
     PartDragger dragger;
     // 위치가 (2, 0, 0) 인 부품의 (2.5, 1, 0) 을 집었다.
-    dragger.grab(3, glm::vec3(2.5f, 1.0f, 0.0f), glm::vec3(2.0f, 0.0f, 0.0f));
-    CHECK(dragger.grabbedIndex() == std::optional<std::size_t>(3));
+    dragger.grab(glm::vec3(2.5f, 1.0f, 0.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+    CHECK(dragger.isGrabbing());
 
     const std::optional<glm::vec3> position = dragger.dragTo(rayDownThrough(5.0f, -2.0f));
     CHECK(position.has_value());
@@ -36,7 +36,7 @@ TEST_CASE(draggedPartKeepsGrabOffsetAndHeight)
 TEST_CASE(rayAboveHorizonDoesNotMovePart)
 {
     PartDragger dragger;
-    dragger.grab(0, glm::vec3(0.0f, 1.0f, 0.0f), glm::vec3(0.0f));
+    dragger.grab(glm::vec3(0.0f, 1.0f, 0.0f), glm::vec3(0.0f));
     const Ray upward{glm::vec3(0.0f, 5.0f, 5.0f), glm::vec3(0.0f, 0.2f, -1.0f)};
     CHECK(!dragger.dragTo(upward).has_value());
 }
@@ -44,8 +44,8 @@ TEST_CASE(rayAboveHorizonDoesNotMovePart)
 TEST_CASE(releaseStopsDragging)
 {
     PartDragger dragger;
-    dragger.grab(1, glm::vec3(0.0f), glm::vec3(0.0f));
+    dragger.grab(glm::vec3(0.0f), glm::vec3(0.0f));
     dragger.release();
-    CHECK(!dragger.grabbedIndex().has_value());
+    CHECK(!dragger.isGrabbing());
     CHECK(!dragger.dragTo(rayDownThrough(1.0f, 1.0f)).has_value());
 }

@@ -10,7 +10,6 @@
 #include "engine/platform/Window.h"
 #include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
-#include "engine/scene/Camera.h"
 #include "engine/scene/OrbitCamera.h"
 #include "exhibition/exhibits/Exhibits.h"
 #include "exhibition/ui/DebugPanel.h"
@@ -37,7 +36,6 @@ private:
     void drawUi();
 
     Ray cursorRay(const InputState& input) const;
-    float aspectRatio() const;
 
     Window window_;
     ImGuiLayer imgui_;
@@ -46,8 +44,7 @@ private:
     Mesh floor_;
     std::vector<Exhibit> exhibits_;
 
-    Camera camera_;
-    OrbitCamera orbitCamera_{glm::vec3(0.0f, 1.0f, 0.0f), 0.0f, 0.38f, 16.0f};
+    OrbitCamera orbitCamera_;
     bool orbiting_ = false;  // 3D 화면에서 시작한 오른쪽 드래그 중이다
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
