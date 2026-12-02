@@ -71,14 +71,13 @@ void App::handleKeys()
 
 void App::render()
 {
-    // 창 크기가 바뀌어도 매 프레임 현재 크기로 뷰포트와 화면 비율을 맞춘다.
     renderer_.beginFrame(camera_, lighting_, window_.framebufferSize(), settings_.clearColor);
     renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
     for (const Exhibit& exhibit : exhibits_) {
         renderer_.draw(exhibit.mesh, exhibit.material, exhibit.transform.matrix());
     }
     renderer_.endFrame();
-    VE_GL_CHECK();  // 어디서 났는지 모르는 GL 오류를 매 프레임 한 번 잡는다
+    VE_GL_CHECK();
 }
 
 void App::drawUi()

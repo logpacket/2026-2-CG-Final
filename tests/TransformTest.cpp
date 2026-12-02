@@ -39,14 +39,12 @@ TEST_CASE(matrixScalesThenRotatesThenTranslates)
     transform.scale = glm::vec3(2.0f);
     transform.rotation = glm::angleAxis(kQuarterTurnRadians, glm::vec3(0.0f, 1.0f, 0.0f));
     transform.position = glm::vec3(1.0f, 2.0f, 3.0f);
-    // (1, 0, 0) → 크기 2배 (2, 0, 0) → y축 90도 (0, 0, -2) → 이동 (1, 2, 1)
     CHECK_VEC3_NEAR(apply(transform.matrix(), glm::vec3(1.0f, 0.0f, 0.0f)), glm::vec3(1.0f, 2.0f, 1.0f),
                     kEpsilon);
 }
 
 TEST_CASE(placedOnFloorPutsLowestPointOnFloorAtRequestedSpot)
 {
-    // 원점에서 떨어져 공중에 뜬 모델 (assets 의 점화 플러그처럼)
     const Aabb local = boxFrom(glm::vec3(4.0f, 2.0f, -1.0f), glm::vec3(6.0f, 5.0f, 1.0f));
     const Transform transform = placedOnFloor(Transform{}, local, glm::vec2(-3.0f, 7.0f));
 
@@ -58,7 +56,6 @@ TEST_CASE(placedOnFloorPutsLowestPointOnFloorAtRequestedSpot)
 
 TEST_CASE(placedOnFloorKeepsRotationAndScale)
 {
-    // x축으로 긴 막대를 z축을 중심으로 90도 세우고 절반으로 줄이면 높이 2 m 가 된다.
     const Aabb local = boxFrom(glm::vec3(-2.0f, -0.5f, -0.5f), glm::vec3(2.0f, 0.5f, 0.5f));
     Transform standing;
     standing.rotation = glm::angleAxis(kQuarterTurnRadians, glm::vec3(0.0f, 0.0f, 1.0f));
