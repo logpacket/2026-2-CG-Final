@@ -27,18 +27,16 @@ Material floorMaterial()
 }
 
 constexpr float kOrbitRadiansPerPixel = 0.005f;
-constexpr float kPanSpeedPerDistance = 0.5f;  // 1초에 카메라 거리의 절반만큼 움직인다. 멀리서 볼수록 빠르다
+constexpr float kPanSpeedPerDistance = 0.5f;
 
 constexpr glm::vec3 kHighlightColor{1.0f, 0.85f, 0.4f};
 constexpr float kHighlightAmount = 0.45f;
 
-// positiveKey 만 누르면 1, negativeKey 만 누르면 -1, 둘 다 누르거나 안 누르면 0
 float keyAxis(const Window& window, int positiveKey, int negativeKey)
 {
     return (window.isKeyDown(positiveKey) ? 1.0f : 0.0f) - (window.isKeyDown(negativeKey) ? 1.0f : 0.0f);
 }
 
-// 부품 위치가 바닥 밖으로 나가지 않게 한다.
 glm::vec3 clampToFloor(const glm::vec3& position)
 {
     constexpr float kHalfSize = kFloorSizeMeters * 0.5f;
@@ -109,12 +107,10 @@ void App::updateCamera(const InputState& input)
 {
     if (!imgui_.wantsKeyboard()) {
         const float panMeters = kPanSpeedPerDistance * orbitCamera_.distanceMeters() * timer_.deltaSeconds();
-        // WASD: x = D - A (화면 오른쪽), y = W - S (화면 안쪽)
         const glm::vec2 panAxes(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A),
                                 keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
         orbitCamera_.pan(panAxes, panMeters);
     }
-    // 드래그는 시작한 곳으로 판단한다. 3D 화면에서 시작했으면 커서가 ImGui 창 위로 지나가도 이어진다.
     if (input.rightButton.pressed && !imgui_.wantsMouse()) {
         orbiting_ = true;
     }
@@ -138,7 +134,6 @@ void App::updateDrag(const InputState& input)
     if (input.leftButton.released) {
         dragger_.release();
     }
-    // 집은 부품은 늘 선택된 부품이다 (grabUnderCursor).
     if (!dragger_.isGrabbing() || !selected_.has_value()) {
         return;
     }

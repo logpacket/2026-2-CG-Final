@@ -6,7 +6,6 @@ namespace {
 
 constexpr double kEpsilon = 1e-4;
 
-// 위에서 곧장 내려다보며 (x, ?, z) 를 지나는 광선
 Ray rayDownThrough(float x, float z)
 {
     return Ray{glm::vec3(x, 10.0f, z), glm::vec3(0.0f, -1.0f, 0.0f)};
@@ -24,7 +23,6 @@ TEST_CASE(nothingGrabbedMeansNoDrag)
 TEST_CASE(draggedPartKeepsGrabOffsetAndHeight)
 {
     PartDragger dragger;
-    // 위치가 (2, 0, 0) 인 부품의 (2.5, 1, 0) 을 집었다.
     dragger.grab(glm::vec3(2.5f, 1.0f, 0.0f), glm::vec3(2.0f, 0.0f, 0.0f));
     CHECK(dragger.isGrabbing());
 

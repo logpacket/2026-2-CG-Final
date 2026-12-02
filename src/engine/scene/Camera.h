@@ -14,9 +14,7 @@ struct Camera {
 
     glm::mat4 view() const;
     glm::mat4 projection(float aspect) const;
-    // projection(aspect) * view(). 월드 좌표를 클립 좌표로 옮긴다.
     glm::mat4 viewProjection(float aspect) const;
 };
 
-// 프레임버퍼의 폭 / 높이. 최소화해서 높이가 0 이면 1 을 돌려준다.
 float aspectRatio(const glm::ivec2& framebufferSize);

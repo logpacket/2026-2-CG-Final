@@ -25,7 +25,6 @@ glm::vec2 windowToNdc(const glm::vec2& pointWindow, const glm::vec2& windowSize)
 
 Ray rayThroughNdc(const glm::vec2& ndc, const glm::mat4& inverseViewProjection)
 {
-    // NDC 의 깊이 -1 이 near 평면, 1 이 far 평면이다 (GL 기본값).
     const glm::vec4 nearPoint = inverseViewProjection * glm::vec4(ndc, -1.0f, 1.0f);
     const glm::vec4 farPoint = inverseViewProjection * glm::vec4(ndc, 1.0f, 1.0f);
     const glm::vec3 nearWorld = glm::vec3(nearPoint) / nearPoint.w;
@@ -33,7 +32,6 @@ Ray rayThroughNdc(const glm::vec2& ndc, const glm::mat4& inverseViewProjection)
     return {nearWorld, glm::normalize(farWorld - nearWorld)};
 }
 
-// 슬랩 방법: 축마다 광선이 두 평면 사이에 있는 구간을 구하고, 세 구간이 모두 겹치는 곳이 상자 안이다.
 std::optional<float> intersect(const Ray& ray, const Aabb& box)
 {
     if (box.isEmpty()) {

@@ -6,11 +6,11 @@
 
 namespace {
 
-constexpr float kMinPitchRadians = 0.05f;  // 약 3도. 0 이면 바닥과 같은 높이라 바닥이 선으로 보인다
-constexpr float kMaxPitchRadians = 1.45f;  // 약 83도. 90도가 되면 위 방향을 정할 수 없다
+constexpr float kMinPitchRadians = 0.05f;
+constexpr float kMaxPitchRadians = 1.45f;
 constexpr float kMinDistanceMeters = 2.0f;
 constexpr float kMaxDistanceMeters = 60.0f;
-constexpr float kZoomFactorPerStep = 0.9f;  // 휠 한 칸에 거리를 10% 줄인다
+constexpr float kZoomFactorPerStep = 0.9f;
 
 }  // namespace
 
@@ -34,7 +34,6 @@ void OrbitCamera::zoom(float steps)
 
 void OrbitCamera::pan(const glm::vec2& axes, float meters)
 {
-    // 바닥에 투영한 카메라의 오른쪽과 앞쪽 방향
     const glm::vec3 right(std::cos(yawRadians_), 0.0f, -std::sin(yawRadians_));
     const glm::vec3 forward(-std::sin(yawRadians_), 0.0f, -std::cos(yawRadians_));
     target_ += (right * axes.x + forward * axes.y) * meters;

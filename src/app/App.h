@@ -44,7 +44,7 @@ private:
     std::vector<Exhibit> exhibits_;
 
     OrbitCamera orbitCamera_;
-    bool orbiting_ = false;  // 3D 화면에서 시작한 오른쪽 드래그 중이다
+    bool orbiting_ = false;
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
 

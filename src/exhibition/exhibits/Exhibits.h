@@ -23,7 +23,7 @@ struct ExhibitSpec {
 
 struct Exhibit {
     Mesh mesh;
-    Aabb localBounds;  // 모델 좌표계의 경계 상자
+    Aabb localBounds;
     Material material;
     Transform transform;
 };
@@ -34,8 +34,7 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs);
 
 struct ExhibitHit {
     std::size_t index = 0;
-    float distance = 0.0f;  // 광선 시작점에서 맞은 곳까지의 t
+    float distance = 0.0f;
 };
 
-// 광선에 가장 먼저 맞는 부품. 지금은 부품의 월드 AABB 로 검사한다.
 std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray);
