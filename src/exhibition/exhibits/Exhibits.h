@@ -1,6 +1,7 @@
 // 전시할 부품 목록과, 목록을 읽어 그릴 수 있는 상태로 만드는 함수.
 #pragma once
 
+#include "core/math/Aabb.h"
 #include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
@@ -24,6 +25,7 @@ struct ExhibitSpec {
 // 불러와서 GPU 에 올린 부품
 struct Exhibit {
     Mesh mesh;
+    Aabb localBounds;  // 모델 좌표계의 경계 상자
     Material material;
     Transform transform;
 };

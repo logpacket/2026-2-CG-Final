@@ -11,14 +11,17 @@ glm::mat4 Transform::matrix() const
     return translation * rotationMatrix * scaleMatrix;
 }
 
-void placeOnFloor(Transform& transform, const Aabb& localBounds, const glm::vec2& floorPositionXZ)
+Transform placedOnFloor(const Transform& transform, const Aabb& localBounds, const glm::vec2& floorPositionXZ)
 {
-    transform.position = glm::vec3(0.0f);
-    const Aabb bounds = localBounds.transformed(transform.matrix());
+    // 원점에 두었을 때의 월드 경계 상자를 보고, 그 상자를 원하는 자리로 옮기는 만큼 위치를 정한다.
+    Transform placed = transform;
+    placed.position = glm::vec3(0.0f);
+    const Aabb bounds = localBounds.transformed(placed.matrix());
     if (bounds.isEmpty()) {
-        transform.position = glm::vec3(floorPositionXZ.x, 0.0f, floorPositionXZ.y);
-        return;
+        placed.position = glm::vec3(floorPositionXZ.x, 0.0f, floorPositionXZ.y);
+        return placed;
     }
     const glm::vec3 center = bounds.center();
-    transform.position = glm::vec3(floorPositionXZ.x - center.x, -bounds.min.y, floorPositionXZ.y - center.z);
+    placed.position = glm::vec3(floorPositionXZ.x - center.x, -bounds.min.y, floorPositionXZ.y - center.z);
+    return placed;
 }

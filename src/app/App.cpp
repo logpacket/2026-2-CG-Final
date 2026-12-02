@@ -2,6 +2,7 @@
 
 #include "core/geometry/Primitives.h"
 #include "engine/gfx/GlCheck.h"
+#include "engine/gfx/Material.h"
 
 #include <GLFW/glfw3.h>
 #include <glm/common.hpp>
@@ -14,6 +15,8 @@ constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
 constexpr const char* kWindowTitle = "Interactive 3D Virtual Exhibition";
 constexpr float kFloorSizeMeters = 24.0f;
+// 짙은 회색의 거친 비금속 바닥
+constexpr Material kFloorMaterial{/*baseColor=*/{0.20f, 0.21f, 0.23f}, /*metallic=*/0.0f, /*roughness=*/0.9f};
 
 constexpr float kOrbitRadiansPerPixel = 0.005f;
 constexpr float kPanSpeedPerDistance = 0.5f;  // 1초에 카메라 거리의 절반만큼 움직인다. 멀리서 볼수록 빠르다
@@ -147,12 +150,13 @@ void App::render()
 {
     // 창 크기가 바뀌어도 매 프레임 현재 크기로 뷰포트와 화면 비율을 맞춘다.
     renderer_.beginFrame(camera_, lighting_, window_.framebufferSize(), settings_.clearColor);
-    renderer_.draw(floor_, floorMaterial_, glm::mat4(1.0f));
+    renderer_.draw(floor_, kFloorMaterial, glm::mat4(1.0f));
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
         const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
         renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
     }
+    renderer_.endFrame();
     VE_GL_CHECK();  // 어디서 났는지 모르는 GL 오류를 매 프레임 한 번 잡는다
 }
 

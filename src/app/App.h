@@ -4,12 +4,11 @@
 #include "core/FrameTimer.h"
 #include "core/InputState.h"
 #include "core/math/Ray.h"
-#include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/interaction/PartDragger.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
-#include "engine/render/Light.h"
+#include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
 #include "engine/scene/Camera.h"
 #include "engine/scene/OrbitCamera.h"
@@ -54,7 +53,6 @@ private:
     std::optional<std::size_t> selected_;
 
     Lighting lighting_;
-    Material floorMaterial_{{0.20f, 0.21f, 0.23f}, 0.0f, 0.9f};
 
     ui::DebugPanelSettings settings_;
     bool showUi_ = true;
