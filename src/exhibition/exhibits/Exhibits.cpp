@@ -45,8 +45,22 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
         const MeshData data = loadMeshOrBox(spec.objPath);
         Transform rotated;
         rotated.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
-        const Transform transform = placedOnFloor(rotated, computeBounds(data), spec.floorPositionXZ);
-        exhibits.push_back({Mesh(data), spec.material, transform});
+        const Aabb localBounds = computeBounds(data);
+        const Transform transform = placedOnFloor(rotated, localBounds, spec.floorPositionXZ);
+        exhibits.push_back({Mesh(data), localBounds, spec.material, transform});
     }
     return exhibits;
+}
+
+std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray)
+{
+    std::optional<ExhibitHit> nearest;
+    for (std::size_t i = 0; i < exhibits.size(); ++i) {
+        const Aabb worldBounds = exhibits[i].localBounds.transformed(exhibits[i].transform.matrix());
+        const std::optional<float> distance = intersect(ray, worldBounds);
+        if (distance.has_value() && (!nearest.has_value() || *distance < nearest->distance)) {
+            nearest = ExhibitHit{i, *distance};
+        }
+    }
+    return nearest;
 }

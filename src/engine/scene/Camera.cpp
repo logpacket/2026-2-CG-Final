@@ -11,3 +11,16 @@ glm::mat4 Camera::projection(float aspect) const
 {
     return glm::perspective(fovYRadians, aspect, nearMeters, farMeters);
 }
+
+glm::mat4 Camera::viewProjection(float aspect) const
+{
+    return projection(aspect) * view();
+}
+
+float aspectRatio(const glm::ivec2& framebufferSize)
+{
+    if (framebufferSize.y <= 0) {
+        return 1.0f;
+    }
+    return static_cast<float>(framebufferSize.x) / static_cast<float>(framebufferSize.y);
+}

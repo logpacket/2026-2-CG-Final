@@ -2,6 +2,7 @@
 #pragma once
 
 #include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 struct Camera {
@@ -13,4 +14,7 @@ struct Camera {
 
     glm::mat4 view() const;
     glm::mat4 projection(float aspect) const;
+    glm::mat4 viewProjection(float aspect) const;
 };
+
+float aspectRatio(const glm::ivec2& framebufferSize);

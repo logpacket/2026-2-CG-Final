@@ -65,7 +65,17 @@ ctest --preset <preset>
 - 기본은 Debug 빌드다. Release 는 `cmake --preset <preset> -DCMAKE_BUILD_TYPE=Release`
   (`windows-msvc` 는 `cmake --build --preset windows-msvc --config Release`).
 - 테스트는 `tests/` 에 `<이름>Test.cpp` 를 추가하면 자동으로 포함된다. 쓰는 법은 `tests/TestFramework.h` 맨 위 주석에 있다.
-- 실행 중 조작: F1 은 ImGui 패널 보이기/숨기기, Esc 는 종료.
+
+실행 중 조작 (ImGui 창 위에서 시작한 클릭과 휠은 패널이 쓴다):
+
+| 입력 | 동작 |
+|---|---|
+| 오른쪽 버튼 드래그 | 시점 회전 |
+| 휠 | 확대 · 축소 |
+| W A S D | 시점 중심을 바닥과 평행하게 이동 |
+| 왼쪽 버튼 드래그 | 부품을 집어 바닥 위에서 옮기기 (빈 곳을 누르면 선택 해제) |
+| F1 | ImGui 패널 보이기 / 숨기기 |
+| Esc | 종료 |
 
 코드 검사:
 

@@ -41,11 +41,8 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
     glDisable(GL_BLEND);
     glDisable(GL_SCISSOR_TEST);
 
-    const float aspect = framebufferSize.y > 0
-                             ? static_cast<float>(framebufferSize.x) / static_cast<float>(framebufferSize.y)
-                             : 1.0f;
     shader_.bind();
-    shader_.setMat4("uViewProjection", camera.projection(aspect) * camera.view());
+    shader_.setMat4("uViewProjection", camera.viewProjection(aspectRatio(framebufferSize)));
     shader_.setVec3("uCameraPositionWorld", camera.position);
     shader_.setVec3("uLightDirectionWorld", lighting.directional.direction);
     shader_.setVec3("uLightColor", srgbToLinear(lighting.directional.color) * lighting.directional.intensity);

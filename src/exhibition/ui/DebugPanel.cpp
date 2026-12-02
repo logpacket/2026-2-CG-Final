@@ -22,7 +22,9 @@ void drawDebugPanel(const DebugPanelInfo& info, DebugPanelSettings& settings)
     ImGui::Checkbox("VSync", &settings.vsync);
     ImGui::Checkbox("Show ImGui demo", &settings.showImGuiDemo);
     ImGui::Separator();
-    ImGui::TextDisabled("F1 toggle UI | Esc quit");
+    ImGui::TextDisabled("RMB drag: orbit | Wheel: zoom | WASD: pan");
+    ImGui::TextDisabled("LMB drag: move a part");
+    ImGui::TextDisabled("F1: toggle UI | Esc: quit");
     ImGui::End();
 
     if (settings.showImGuiDemo) {

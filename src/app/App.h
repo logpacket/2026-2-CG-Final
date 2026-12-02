@@ -2,15 +2,20 @@
 #pragma once
 
 #include "core/FrameTimer.h"
+#include "core/InputState.h"
+#include "core/math/Ray.h"
 #include "engine/gfx/Mesh.h"
+#include "engine/interaction/PartDragger.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
 #include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
-#include "engine/scene/Camera.h"
+#include "engine/scene/OrbitCamera.h"
 #include "exhibition/exhibits/Exhibits.h"
 #include "exhibition/ui/DebugPanel.h"
 
+#include <cstddef>
+#include <optional>
 #include <vector>
 
 // 확장: 카메라, 렌더러, 씬 같은 시스템은 멤버로 추가하고 run() 의 각 단계에서 호출한다.
@@ -22,9 +27,15 @@ public:
     void run();
 
 private:
+    void update();
     void handleKeys();
+    void updateCamera(const InputState& input);
+    void updateDrag(const InputState& input);
+    void grabUnderCursor(const InputState& input);
     void render();
     void drawUi();
+
+    Ray cursorRay(const InputState& input) const;
 
     Window window_;
     ImGuiLayer imgui_;
@@ -33,7 +44,11 @@ private:
     Mesh floor_;
     std::vector<Exhibit> exhibits_;
 
-    Camera camera_;
+    OrbitCamera orbitCamera_;
+    bool orbiting_ = false;
+    PartDragger dragger_;
+    std::optional<std::size_t> selected_;
+
     Lighting lighting_;
 
     ui::DebugPanelSettings settings_;

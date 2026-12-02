@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -42,6 +43,9 @@ Window::Window(int width, int height, const std::string& title)
         throw std::runtime_error("Failed to create window. Does the GPU support OpenGL 4.1 Core?");
     }
     glfwMakeContextCurrent(window_);
+    glfwSetWindowUserPointer(window_, this);
+    // 주의: ImGuiLayer 를 만들기 전에 등록해야 ImGui 가 자기 콜백 뒤에 이 콜백을 이어서 부른다.
+    glfwSetScrollCallback(window_, onScroll);
 
     if (gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress)) == 0) {
         glfwDestroyWindow(window_);
@@ -73,6 +77,7 @@ void Window::requestClose()
 void Window::pollEvents()
 {
     glfwPollEvents();
+    updateInput();
 }
 
 void Window::waitEvents()
@@ -98,8 +103,42 @@ glm::ivec2 Window::framebufferSize() const
     return size;
 }
 
+glm::ivec2 Window::windowSize() const
+{
+    glm::ivec2 size(0);
+    glfwGetWindowSize(window_, &size.x, &size.y);
+    return size;
+}
+
+bool Window::isKeyDown(int glfwKey) const
+{
+    return glfwGetKey(window_, glfwKey) == GLFW_PRESS;
+}
+
 bool Window::isMinimized() const
 {
     const glm::ivec2 size = framebufferSize();
     return size.x == 0 || size.y == 0;
+}
+
+void Window::updateInput()
+{
+    glm::dvec2 cursor(0.0);
+    glfwGetCursorPos(window_, &cursor.x, &cursor.y);
+    const glm::vec2 cursorWindow(cursor);
+    input_.cursorDeltaWindow = cursorKnown_ ? cursorWindow - input_.cursorWindow : glm::vec2(0.0f);
+    input_.cursorWindow = cursorWindow;
+    cursorKnown_ = true;
+
+    input_.scrollSteps = std::exchange(pendingScrollSteps_, 0.0f);
+    input_.leftButton =
+        nextButtonState(input_.leftButton, glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
+    input_.rightButton = nextButtonState(input_.rightButton,
+                                         glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS);
+}
+
+void Window::onScroll(GLFWwindow* window, double, double yOffset)
+{
+    auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
+    self->pendingScrollSteps_ += static_cast<float>(yOffset);
 }

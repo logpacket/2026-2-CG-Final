@@ -1,6 +1,8 @@
 // GLFW 창과 OpenGL 4.1 Core 컨텍스트를 만들고 GLAD 로 GL 함수 주소를 가져온다.
 #pragma once
 
+#include "core/InputState.h"
+
 #include <glm/vec2.hpp>
 
 #include <string>
@@ -30,11 +32,21 @@ public:
 
     // glViewport 에는 이 값을 쓴다. 픽셀 단위라서 macOS Retina 에서는 창 크기의 2배다.
     glm::ivec2 framebufferSize() const;
+    glm::ivec2 windowSize() const;
     bool isMinimized() const;
+    bool isKeyDown(int glfwKey) const;
+
+    const InputState& input() const { return input_; }
 
     GLFWwindow* handle() const { return window_; }
 
 private:
+    void updateInput();
+    static void onScroll(GLFWwindow* window, double xOffset, double yOffset);
+
     GLFWwindow* window_ = nullptr;
     bool vsync_ = true;
+    InputState input_;
+    float pendingScrollSteps_ = 0.0f;
+    bool cursorKnown_ = false;
 };
