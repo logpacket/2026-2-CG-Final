@@ -15,7 +15,7 @@ constexpr int kWindowHeight = 720;
 constexpr const char* kWindowTitle = "Interactive 3D Virtual Exhibition";
 
 // TODO(#4): Camera 와 Renderer 로 옮긴다.
-constexpr float kFovYRadians = 0.785398f;  // 45도
+constexpr float kFovYRadians = 0.785398f;
 constexpr float kNearMeters = 0.1f;
 constexpr float kFarMeters = 100.0f;
 

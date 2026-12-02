@@ -53,8 +53,6 @@ std::string programLog(GLuint program)
     return log;
 }
 
-// 컴파일한 셰이더 단계(vert 또는 frag) 하나를 소유한다. 링크에만 잠깐 쓰고 범위를 벗어나면 지운다.
-// 주의: 생성자가 예외를 던지면 소멸자가 불리지 않으므로, 실패할 때는 생성자 안에서 직접 지운다.
 class ShaderStage {
 public:
     ShaderStage(GLenum stage, const std::string& path)
@@ -86,14 +84,12 @@ private:
     GLuint id_ = 0;
 };
 
-// 두 단계를 링크한 프로그램을 돌려준다. 단계 객체는 부른 쪽이 계속 소유한다.
 GLuint linkProgram(const ShaderStage& vertex, const ShaderStage& fragment, const std::string& name)
 {
     const GLuint program = glCreateProgram();
     glAttachShader(program, vertex.id());
     glAttachShader(program, fragment.id());
     glLinkProgram(program);
-    // 링크가 끝나면 단계 객체는 필요 없으므로 떼어 둔다. 지우는 것은 ShaderStage 소멸자가 한다.
     glDetachShader(program, vertex.id());
     glDetachShader(program, fragment.id());
 
@@ -171,7 +167,6 @@ void Shader::setInt(const std::string& name, int value)
     glProgramUniform1i(program_, location(name), value);
 }
 
-// glGetUniformLocation 은 문자열 검색이라 매 프레임 부르지 않도록 링크 직후 모두 찾아 둔다.
 void Shader::findUniforms()
 {
     GLint count = 0;
@@ -196,10 +191,9 @@ GLint Shader::location(const std::string& name) const
             return uniformLocation;
         }
     }
-    // 셰이더가 쓰지 않는 uniform 은 컴파일러가 지운다. 오류는 아니지만 이름 오타일 수 있다.
     if (std::find(warnedNames_.begin(), warnedNames_.end(), name) == warnedNames_.end()) {
         warnedNames_.push_back(name);
         std::fprintf(stderr, "[Shader] %s: uniform '%s' is not used\n", name_.c_str(), name.c_str());
     }
-    return -1;  // glProgramUniform* 은 위치 -1 을 받으면 아무것도 하지 않는다
+    return -1;
 }
