@@ -30,7 +30,6 @@ glm::vec2 windowToNdc(const glm::vec2& pointWindow, const glm::vec2& windowSize)
 
 Ray rayThroughNdc(const glm::vec2& ndc, const glm::mat4& inverseViewProjection)
 {
-    // NDC 의 깊이 -1 이 near 평면, 1 이 far 평면이다 (GL 기본값).
     const glm::vec4 nearPoint = inverseViewProjection * glm::vec4(ndc, -1.0f, 1.0f);
     const glm::vec4 farPoint = inverseViewProjection * glm::vec4(ndc, 1.0f, 1.0f);
     const glm::vec3 nearWorld = glm::vec3(nearPoint) / nearPoint.w;

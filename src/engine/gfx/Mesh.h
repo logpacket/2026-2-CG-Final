@@ -5,13 +5,10 @@
 
 #include <glad/glad.h>
 
-// 정점 셰이더의 layout(location = N) 과 같아야 한다 (assets/shaders/*.vert).
 constexpr GLuint kPositionAttribute = 0;
 constexpr GLuint kNormalAttribute = 1;
 constexpr GLuint kUvAttribute = 2;
 
-// GPU 버퍼만 맡는다. 경계 상자 같은 CPU 쪽 형상 정보는 MeshData 에서 구한다 (computeBounds).
-// 주의: GL 객체를 소유하므로 이동만 할 수 있다. GL 컨텍스트가 살아 있는 동안 만들고 소멸시킨다.
 class Mesh {
 public:
     explicit Mesh(const MeshData& data);
@@ -22,7 +19,6 @@ public:
     Mesh(Mesh&& other) noexcept;
     Mesh& operator=(Mesh&& other) noexcept;
 
-    // 셰이더를 bind 한 뒤 부른다.
     void draw() const;
 
 private:

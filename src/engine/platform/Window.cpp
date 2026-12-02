@@ -44,6 +44,7 @@ Window::Window(int width, int height, const std::string& title)
     }
     glfwMakeContextCurrent(window_);
     glfwSetWindowUserPointer(window_, this);
+    // 주의: ImGuiLayer 를 만들기 전에 등록해야 ImGui 가 자기 콜백 뒤에 이 콜백을 이어서 부른다.
     glfwSetScrollCallback(window_, onScroll);
 
     if (gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress)) == 0) {
@@ -136,7 +137,7 @@ void Window::updateInput()
                                          glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS);
 }
 
-void Window::onScroll(GLFWwindow* window, double /*xOffset*/, double yOffset)
+void Window::onScroll(GLFWwindow* window, double, double yOffset)
 {
     auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
     self->pendingScrollSteps_ += static_cast<float>(yOffset);

@@ -10,7 +10,7 @@
 namespace {
 
 constexpr double kEpsilon = 1e-4;
-constexpr float kMiss = -1.0f;  // 교차가 없을 때 대신 비교할 값. 기대값과 달라서 CHECK 가 실패한다
+constexpr float kMiss = -1.0f;
 
 Aabb boxFrom(const glm::vec3& min, const glm::vec3& max)
 {
@@ -40,7 +40,7 @@ TEST_CASE(rayThroughScreenCenterFollowsCameraDirection)
     const glm::mat4 projection = glm::perspective(0.8f, 1.5f, 0.1f, 100.0f);
     const Ray ray = rayThroughNdc(glm::vec2(0.0f), glm::inverse(projection * view));
     CHECK_VEC3_NEAR(ray.direction, glm::vec3(0.0f, 0.0f, -1.0f), kEpsilon);
-    CHECK_VEC3_NEAR(ray.origin, glm::vec3(0.0f, 0.0f, 4.9f), kEpsilon);  // near 평면은 카메라 0.1 m 앞
+    CHECK_VEC3_NEAR(ray.origin, glm::vec3(0.0f, 0.0f, 4.9f), kEpsilon);
 }
 
 TEST_CASE(rayHitsBoxAtNearestFace)

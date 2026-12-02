@@ -50,11 +50,10 @@ TEST_CASE(zoomScalesDistanceWithinRange)
 TEST_CASE(panMovesTargetAlongScreenAxesOnFloor)
 {
     OrbitCamera front(glm::vec3(0.0f), 0.0f, 0.5f, 10.0f);
-    front.pan(glm::vec2(1.0f, 0.0f), 2.0f);  // 오른쪽
-    front.pan(glm::vec2(0.0f, 1.0f), 3.0f);  // 화면 안쪽 (-Z)
+    front.pan(glm::vec2(1.0f, 0.0f), 2.0f);
+    front.pan(glm::vec2(0.0f, 1.0f), 3.0f);
     CHECK_VEC3_NEAR(front.target(), glm::vec3(2.0f, 0.0f, -3.0f), kEpsilon);
 
-    // +X 쪽에서 볼 때 화면 오른쪽은 -Z 다.
     OrbitCamera side(glm::vec3(0.0f), kQuarterTurnRadians, 0.5f, 10.0f);
     side.pan(glm::vec2(1.0f, 0.0f), 1.0f);
     CHECK_VEC3_NEAR(side.target(), glm::vec3(0.0f, 0.0f, -1.0f), kEpsilon);

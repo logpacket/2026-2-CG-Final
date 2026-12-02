@@ -17,14 +17,20 @@ constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
 constexpr const char* kWindowTitle = "Interactive 3D Virtual Exhibition";
 constexpr float kFloorSizeMeters = 24.0f;
-// 짙은 회색의 거친 비금속 바닥
-constexpr Material kFloorMaterial{/*baseColor=*/{0.20f, 0.21f, 0.23f}, /*metallic=*/0.0f, /*roughness=*/0.9f};
+
+Material floorMaterial()
+{
+    Material material;
+    material.baseColor = glm::vec3(0.20f, 0.21f, 0.23f);
+    material.metallic = 0.0f;
+    material.roughness = 0.9f;
+    return material;
+}
 
 constexpr glm::vec3 kSelectedColor{1.0f, 0.85f, 0.4f};
 constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};  // 끌고 있는 부품이 다른 부품에 부딪혔다
 constexpr float kHighlightAmount = 0.45f;
 
-// positiveKey 만 누르면 1, negativeKey 만 누르면 -1, 둘 다 누르거나 안 누르면 0
 float keyAxis(const Window& window, int positiveKey, int negativeKey)
 {
     return (window.isKeyDown(positiveKey) ? 1.0f : 0.0f) - (window.isKeyDown(negativeKey) ? 1.0f : 0.0f);
@@ -96,13 +102,13 @@ void App::render()
     // 창 크기가 바뀌어도 매 프레임 현재 크기로 뷰포트와 화면 비율을 맞춘다.
     renderer_.beginFrame(cameraController_.camera(), lighting_, window_.framebufferSize(),
                          settings_.clearColor);
-    renderer_.draw(floor_, kFloorMaterial, glm::mat4(1.0f));
+    renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
         renderer_.draw(exhibit.mesh, displayMaterial(i), exhibit.transform.matrix());
     }
     renderer_.endFrame();
-    VE_GL_CHECK();  // 어디서 났는지 모르는 GL 오류를 매 프레임 한 번 잡는다
+    VE_GL_CHECK();
 }
 
 void App::drawUi()

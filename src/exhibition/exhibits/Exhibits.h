@@ -8,12 +8,11 @@
 #include <string>
 #include <vector>
 
-// 부품 하나를 어디에 어떻게 놓을지 적은 데이터
 struct ExhibitSpec {
-    std::string objPath;  // assets/ 기준 경로. 예) "models/gear.obj"
+    std::string objPath;
     Material material;
-    glm::vec2 floorPositionXZ{0.0f};  // 바닥 위에 놓을 자리 (x, z), m. 부품의 가로 중심이 여기에 온다
-    float yawRadians = 0.0f;          // y축 회전
+    glm::vec2 floorPositionXZ{0.0f};
+    float yawRadians = 0.0f;
 };
 
 // 확장: 부품을 더하려면 Exhibits.cpp 의 목록에 한 줄을 추가한다.
