@@ -6,20 +6,21 @@
 #include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
-#include "engine/interaction/PartDragger.h"
+#include "engine/interaction/CameraController.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
 #include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
-#include "engine/scene/OrbitCamera.h"
-#include "exhibition/exhibits/Exhibits.h"
+#include "exhibition/exhibits/ExhibitSet.h"
+#include "exhibition/exhibits/PartInteraction.h"
 #include "exhibition/ui/DebugPanel.h"
 
-#include <cstddef>
-#include <optional>
-#include <vector>
+#include <glm/vec2.hpp>
 
-// 확장: 새 상호작용(회전, 조립)은 멤버로 추가하고 update() 에서 호출한다.
+#include <cstddef>
+
+// 확장: 새 상호작용(회전, 조립)은 CameraController, PartInteraction 처럼 입력을 받는 클래스로 만들어
+//       멤버로 두고 update() 에서 부른다. App 은 입력을 모아 나눠 주고 결과를 그리기만 한다.
 // 주의: 멤버는 선언의 역순으로 소멸한다. GL 리소스를 가진 멤버는 반드시 window_ 보다 아래에 선언해야
 //       GL 컨텍스트가 살아 있을 때 정리된다.
 class App {
@@ -30,28 +31,23 @@ public:
 private:
     void update();
     void handleKeys();
-    void updateCamera(const InputState& input);
-    void updateDrag(const InputState& input);
-    void grabUnderCursor(const InputState& input);
     void render();
     void drawUi();
 
-    Material displayMaterial(std::size_t index) const;
+    InputState sceneInput() const;
+    glm::vec2 panAxes() const;
     Ray cursorRay(const InputState& input) const;
+    Material displayMaterial(std::size_t index) const;
 
     Window window_;
     ImGuiLayer imgui_;
     FrameTimer timer_;
     Renderer renderer_;
     Mesh floor_;
-    std::vector<Exhibit> exhibits_;
+    ExhibitSet exhibits_;
 
-    OrbitCamera orbitCamera_;
-    bool orbiting_ = false;  // 3D 화면에서 시작한 오른쪽 드래그 중이다
-    PartDragger dragger_;
-    std::optional<std::size_t> selected_;
-    bool moveBlocked_ = false;  // 이번 드래그가 다른 부품에 부딪혔다 (MoveOutcome::Reached 가 아니다)
-
+    CameraController cameraController_;
+    PartInteraction partInteraction_;
     Lighting lighting_;
 
     ui::DebugPanelSettings settings_;
