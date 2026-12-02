@@ -23,8 +23,7 @@ void setFloatAttribute(GLuint location, GLint components, std::size_t offset)
 
 }  // namespace
 
-Mesh::Mesh(const MeshData& data)
-    : indexCount_(static_cast<GLsizei>(data.indices.size())), bounds_(computeBounds(data))
+Mesh::Mesh(const MeshData& data) : indexCount_(static_cast<GLsizei>(data.indices.size()))
 {
     glGenVertexArrays(1, &vao_);
     glGenBuffers(1, &vbo_);
@@ -55,8 +54,7 @@ Mesh::~Mesh()
 
 Mesh::Mesh(Mesh&& other) noexcept
     : vao_(std::exchange(other.vao_, 0)), vbo_(std::exchange(other.vbo_, 0)),
-      ebo_(std::exchange(other.ebo_, 0)), indexCount_(std::exchange(other.indexCount_, 0)),
-      bounds_(other.bounds_)
+      ebo_(std::exchange(other.ebo_, 0)), indexCount_(std::exchange(other.indexCount_, 0))
 {}
 
 Mesh& Mesh::operator=(Mesh&& other) noexcept
@@ -67,7 +65,6 @@ Mesh& Mesh::operator=(Mesh&& other) noexcept
         vbo_ = std::exchange(other.vbo_, 0);
         ebo_ = std::exchange(other.ebo_, 0);
         indexCount_ = std::exchange(other.indexCount_, 0);
-        bounds_ = other.bounds_;
     }
     return *this;
 }

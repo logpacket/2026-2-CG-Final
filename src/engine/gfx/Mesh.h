@@ -2,7 +2,6 @@
 #pragma once
 
 #include "core/geometry/MeshData.h"
-#include "core/math/Aabb.h"
 
 #include <glad/glad.h>
 
@@ -11,6 +10,7 @@ constexpr GLuint kPositionAttribute = 0;
 constexpr GLuint kNormalAttribute = 1;
 constexpr GLuint kUvAttribute = 2;
 
+// GPU 버퍼만 맡는다. 경계 상자 같은 CPU 쪽 형상 정보는 MeshData 에서 구한다 (computeBounds).
 // 주의: GL 객체를 소유하므로 이동만 할 수 있다. GL 컨텍스트가 살아 있는 동안 만들고 소멸시킨다.
 class Mesh {
 public:
@@ -25,9 +25,6 @@ public:
     // 셰이더를 bind 한 뒤 부른다.
     void draw() const;
 
-    // 모델 좌표계의 경계 상자
-    const Aabb& bounds() const { return bounds_; }
-
 private:
     void release();
 
@@ -35,5 +32,4 @@ private:
     GLuint vbo_ = 0;
     GLuint ebo_ = 0;
     GLsizei indexCount_ = 0;
-    Aabb bounds_;
 };
