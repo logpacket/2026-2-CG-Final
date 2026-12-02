@@ -25,11 +25,12 @@ public:
     // 그리기 전에 부른다. set* 은 bind 하지 않아도 이 프로그램에 값을 넣는다 (glProgramUniform).
     void bind() const;
 
-    void setMat4(const std::string& name, const glm::mat4& value) const;
-    void setMat3(const std::string& name, const glm::mat3& value) const;
-    void setVec3(const std::string& name, const glm::vec3& value) const;
-    void setFloat(const std::string& name, float value) const;
-    void setInt(const std::string& name, int value) const;
+    // 이 객체가 소유한 GL 프로그램의 uniform 값을 바꾸므로 const 가 아니다.
+    void setMat4(const std::string& name, const glm::mat4& value);
+    void setMat3(const std::string& name, const glm::mat3& value);
+    void setVec3(const std::string& name, const glm::vec3& value);
+    void setFloat(const std::string& name, float value);
+    void setInt(const std::string& name, int value);
 
 private:
     void findUniforms();

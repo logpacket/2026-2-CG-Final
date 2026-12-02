@@ -58,12 +58,11 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
     exhibits.reserve(specs.size());
     for (const ExhibitSpec& spec : specs) {
         const MeshData data = loadMeshOrBox(spec.objPath);
-        Mesh mesh(data);
-        Bvh bvh(data);
-        Transform transform;
-        transform.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
-        placeOnFloor(transform, mesh.bounds(), spec.floorPositionXZ);
-        exhibits.push_back({std::move(mesh), std::move(bvh), spec.material, transform});
+        Transform rotated;
+        rotated.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
+        const Aabb localBounds = computeBounds(data);
+        const Transform transform = placedOnFloor(rotated, localBounds, spec.floorPositionXZ);
+        exhibits.push_back({Mesh(data), localBounds, Bvh(data), spec.material, transform});
     }
     return exhibits;
 }
@@ -74,7 +73,7 @@ std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, cons
     for (std::size_t i = 0; i < exhibits.size(); ++i) {
         const glm::mat4 model = exhibits[i].transform.matrix();
         // 월드 AABB 에도 안 맞으면 삼각형까지 볼 필요가 없다.
-        if (!intersect(ray, exhibits[i].mesh.bounds().transformed(model)).has_value()) {
+        if (!intersect(ray, exhibits[i].localBounds.transformed(model)).has_value()) {
             continue;
         }
         const std::optional<float> distance = raycast(exhibits[i].bvh, toModel(ray, model));
@@ -89,13 +88,13 @@ bool collidesWithOthers(const std::vector<Exhibit>& exhibits, std::size_t index,
 {
     const Exhibit& moving = exhibits[index];
     const glm::mat4 movingModel = candidate.matrix();
-    const Aabb movingBounds = moving.mesh.bounds().transformed(movingModel);
+    const Aabb movingBounds = moving.localBounds.transformed(movingModel);
     for (std::size_t i = 0; i < exhibits.size(); ++i) {
         if (i == index) {
             continue;
         }
         const glm::mat4 otherModel = exhibits[i].transform.matrix();
-        if (!movingBounds.overlaps(exhibits[i].mesh.bounds().transformed(otherModel))) {
+        if (!movingBounds.overlaps(exhibits[i].localBounds.transformed(otherModel))) {
             continue;
         }
         if (intersects(moving.bvh, movingModel, exhibits[i].bvh, otherModel)) {

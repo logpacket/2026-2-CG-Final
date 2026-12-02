@@ -17,7 +17,8 @@ struct Transform {
     glm::mat4 matrix() const;
 };
 
-// 회전과 크기는 그대로 두고 위치만 바꿔 물체를 바닥(y = 0)에 놓는다.
+// transform 의 회전과 크기는 그대로 두고, 물체가 바닥(y = 0)에 놓이도록 위치만 바꾼 Transform 을 돌려준다.
 // 월드 경계 상자의 가장 낮은 점이 y = 0 에, 가로 중심이 floorPositionXZ (x, z) 에 온다.
 // 모델의 원점이 물체 가운데에 있지 않아도 된다. localBounds 는 모델 좌표계의 경계 상자다.
-void placeOnFloor(Transform& transform, const Aabb& localBounds, const glm::vec2& floorPositionXZ);
+Transform placedOnFloor(const Transform& transform, const Aabb& localBounds,
+                        const glm::vec2& floorPositionXZ);

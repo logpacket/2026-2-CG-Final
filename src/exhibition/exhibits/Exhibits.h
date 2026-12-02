@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/geometry/Bvh.h"
+#include "core/math/Aabb.h"
 #include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
@@ -27,7 +28,8 @@ struct ExhibitSpec {
 // 불러와서 GPU 에 올린 부품
 struct Exhibit {
     Mesh mesh;
-    Bvh bvh;  // 피킹과 충돌 검사에 쓰는 모델 좌표계의 BVH
+    Aabb localBounds;  // 모델 좌표계의 경계 상자
+    Bvh bvh;           // 피킹과 충돌 검사에 쓰는 모델 좌표계의 BVH
     Material material;
     Transform transform;
 };

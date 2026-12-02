@@ -37,6 +37,8 @@ public:
     // 커서 좌표(InputState::cursorWindow)와 같은 단위의 창 크기
     glm::ivec2 windowSize() const;
     bool isMinimized() const;
+    // glfwKey 는 GLFW_KEY_* 값이다. 어떤 키에 어떤 동작을 붙일지는 부르는 쪽이 정한다.
+    bool isKeyDown(int glfwKey) const;
 
     const InputState& input() const { return input_; }
 

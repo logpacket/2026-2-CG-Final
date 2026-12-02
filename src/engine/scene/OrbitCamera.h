@@ -19,8 +19,8 @@ public:
     // 바닥과 평행하게 target 을 옮긴다. axes.x 는 화면 오른쪽, axes.y 는 화면 안쪽 방향이다.
     void pan(const glm::vec2& axes, float meters);
 
-    // camera 의 위치와 target 을 지금 상태로 맞춘다. 화각과 near/far 는 그대로 둔다.
-    void apply(Camera& camera) const;
+    // 지금 상태에서 보는 카메라. 화각과 near/far 는 Camera 의 기본값이다.
+    Camera camera() const;
 
     glm::vec3 position() const;
     const glm::vec3& target() const { return target_; }
@@ -31,6 +31,6 @@ public:
 private:
     glm::vec3 target_{0.0f, 1.0f, 0.0f};
     float yawRadians_ = 0.0f;
-    float pitchRadians_ = 0.4f;
+    float pitchRadians_ = 0.38f;
     float distanceMeters_ = 16.0f;
 };

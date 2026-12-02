@@ -4,14 +4,12 @@
 #include "core/FrameTimer.h"
 #include "core/InputState.h"
 #include "core/math/Ray.h"
-#include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/interaction/PartDragger.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
-#include "engine/render/Light.h"
+#include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
-#include "engine/scene/Camera.h"
 #include "engine/scene/OrbitCamera.h"
 #include "exhibition/exhibits/Exhibits.h"
 #include "exhibition/ui/DebugPanel.h"
@@ -38,7 +36,6 @@ private:
     void drawUi();
 
     Ray cursorRay(const InputState& input) const;
-    float aspectRatio() const;
 
     Window window_;
     ImGuiLayer imgui_;
@@ -47,15 +44,13 @@ private:
     Mesh floor_;
     std::vector<Exhibit> exhibits_;
 
-    Camera camera_;
-    OrbitCamera orbitCamera_{glm::vec3(0.0f, 1.0f, 0.0f), 0.0f, 0.38f, 16.0f};
+    OrbitCamera orbitCamera_;
     bool orbiting_ = false;  // 3D 화면에서 시작한 오른쪽 드래그 중이다
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
     bool moveBlocked_ = false;  // 이번 드래그가 다른 부품에 막혀 있다
 
     Lighting lighting_;
-    Material floorMaterial_{{0.20f, 0.21f, 0.23f}, 0.0f, 0.9f};
 
     ui::DebugPanelSettings settings_;
     bool showUi_ = true;
