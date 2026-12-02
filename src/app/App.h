@@ -18,7 +18,6 @@
 #include <optional>
 #include <vector>
 
-// 확장: 새 상호작용(회전, 조립)은 멤버로 추가하고 update() 에서 호출한다.
 // 주의: 멤버는 선언의 역순으로 소멸한다. GL 리소스를 가진 멤버는 반드시 window_ 보다 아래에 선언해야
 //       GL 컨텍스트가 살아 있을 때 정리된다.
 class App {

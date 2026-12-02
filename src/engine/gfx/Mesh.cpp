@@ -8,7 +8,6 @@
 
 namespace {
 
-// glVertexAttribPointer 는 버퍼 안의 바이트 위치를 포인터 타입으로 받는다 (옛 API 의 흔적).
 const void* bufferOffset(std::size_t bytes)
 {
     return reinterpret_cast<const void*>(bytes);  // NOLINT(performance-no-int-to-ptr)
@@ -42,7 +41,7 @@ Mesh::Mesh(const MeshData& data) : indexCount_(static_cast<GLsizei>(data.indices
     setFloatAttribute(kNormalAttribute, 3, offsetof(Vertex, normal));
     setFloatAttribute(kUvAttribute, 2, offsetof(Vertex, uv));
 
-    // EBO 바인딩은 VAO 에 기록되므로 0 으로 바꾸지 않고 VAO 만 해제한다.
+    // 주의: EBO 바인딩은 VAO 에 기록되므로 EBO 를 0 으로 풀지 않고 VAO 만 푼다.
     glBindVertexArray(0);
     VE_GL_CHECK();
 }
@@ -75,7 +74,6 @@ void Mesh::draw() const
     glDrawElements(GL_TRIANGLES, indexCount_, GL_UNSIGNED_INT, nullptr);
 }
 
-// glDelete*(0) 은 아무 일도 하지 않으므로 이동한 뒤의 빈 객체도 그대로 부를 수 있다.
 void Mesh::release()
 {
     glDeleteVertexArrays(1, &vao_);
