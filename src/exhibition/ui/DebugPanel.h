@@ -18,7 +18,7 @@ struct DebugPanelInfo {
 struct DebugPanelSettings {
     glm::vec3 clearColor{0.10f, 0.11f, 0.13f};
     bool vsync = true;
-    bool collisionEnabled = true;  // 끄면 드래그한 부품이 다른 부품을 뚫고 지나간다
+    bool collisionEnabled = true;
     bool showImGuiDemo = false;
 };
 

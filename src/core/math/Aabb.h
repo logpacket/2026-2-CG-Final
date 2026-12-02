@@ -18,7 +18,6 @@ struct Aabb {
     void expand(const glm::vec3& point);
 
     bool isEmpty() const;
-    // 두 상자가 겹치거나 맞닿으면 true. 빈 상자는 어떤 상자와도 겹치지 않는다.
     bool overlaps(const Aabb& other) const;
     glm::vec3 center() const;
     glm::vec3 size() const;

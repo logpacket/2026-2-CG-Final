@@ -59,9 +59,7 @@ TEST_CASE(rayMissingBoxReturnsNothing)
 {
     const glm::vec3 forward(0.0f, 0.0f, -1.0f);
     CHECK(!raycast(Ray{glm::vec3(3.0f, 0.0f, 5.0f), forward}, kUnitBox).has_value());
-    // 상자가 뒤쪽에 있다.
     CHECK(!raycast(Ray{glm::vec3(0.0f, 0.0f, 5.0f), -forward}, kUnitBox).has_value());
-    // 한 축과 평행하고 그 축의 범위 밖에 있다.
     CHECK(!raycast(Ray{glm::vec3(0.0f, 2.0f, 5.0f), forward}, kUnitBox).has_value());
     CHECK(!raycast(Ray{glm::vec3(0.0f), forward}, Aabb{}).has_value());
 }
@@ -73,6 +71,6 @@ TEST_CASE(rayMeetsHorizontalPlaneBelow)
     CHECK_NEAR(t, 4.0 * std::sqrt(2.0), kEpsilon);
     CHECK_VEC3_NEAR(ray.at(t), glm::vec3(4.0f, 1.0f, 0.0f), kEpsilon);
 
-    CHECK(!raycastHorizontalPlane(ray, 6.0f).has_value());  // 내려다보는데 평면이 위에 있다
+    CHECK(!raycastHorizontalPlane(ray, 6.0f).has_value());
     CHECK(!raycastHorizontalPlane(Ray{glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f)}, 1.0f).has_value());
 }

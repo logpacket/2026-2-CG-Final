@@ -17,7 +17,6 @@ namespace {
 
 constexpr float kFallbackBoxMeters = 1.0f;
 
-// 모델 파일이 없거나 깨져도 전시는 계속한다 (CODING_CONVENTION 7: 계속할 수 있는 실패).
 MeshData loadMeshOrBox(const std::string& objPath)
 {
     try {
@@ -38,7 +37,6 @@ Exhibit loadExhibit(const ExhibitSpec& spec)
     return {Mesh(data), std::move(bvh), spec.material, transform};
 }
 
-// model 행렬로 놓았을 때 부품을 감싸는 월드 AABB
 Aabb worldBounds(const Exhibit& exhibit, const glm::mat4& model)
 {
     return exhibit.bvh.bounds().transformed(model);
@@ -59,7 +57,6 @@ std::optional<ExhibitHit> ExhibitSet::pick(const Ray& rayWorld) const
     std::optional<ExhibitHit> nearest;
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const glm::mat4 model = exhibits_[i].transform.matrix();
-        // 월드 AABB 에도 안 맞으면 삼각형까지 볼 필요가 없다.
         if (!raycast(rayWorld, worldBounds(exhibits_[i], model)).has_value()) {
             continue;
         }
@@ -99,7 +96,6 @@ bool ExhibitSet::collidesWithOthers(std::size_t index, const Transform& candidat
             continue;
         }
         const glm::mat4 otherModel = exhibits_[i].transform.matrix();
-        // 월드 AABB 가 떨어져 있으면 삼각형까지 볼 필요가 없다.
         if (!movingBounds.overlaps(worldBounds(exhibits_[i], otherModel))) {
             continue;
         }

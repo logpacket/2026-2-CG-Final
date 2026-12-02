@@ -8,7 +8,6 @@ namespace {
 
 constexpr double kEpsilon = 1e-4;
 
-// 오른쪽 버튼을 지난 프레임 상태에서 isDown 으로 바꾸고 커서를 dx 만큼 옮긴 입력
 InputState rightDrag(const ButtonState& previous, bool isDown, float dx)
 {
     InputState input;
@@ -42,7 +41,6 @@ TEST_CASE(rightDragStartedOverUiDoesNotOrbit)
 {
     CameraController controller;
     const float startYaw = controller.orbit().yawRadians();
-    // UI 위에서 누른 버튼은 withoutNewMouseInput 이 pressed 를 지운다.
     const InputState press = withoutNewMouseInput(rightDrag(ButtonState{}, true, 10.0f));
     controller.update(press, glm::vec2(0.0f), 0.0f);
     controller.update(rightDrag(press.rightButton, true, 10.0f), glm::vec2(0.0f), 0.0f);
@@ -55,6 +53,5 @@ TEST_CASE(panSpeedGrowsWithCameraDistance)
     const glm::vec3 start = controller.orbit().target();
     const float distance = controller.orbit().distanceMeters();
     controller.update(InputState{}, glm::vec2(1.0f, 0.0f), 1.0f);
-    // yaw 가 0 이면 화면 오른쪽은 +X 다. 1초에 거리의 절반만큼 움직인다.
     CHECK_VEC3_NEAR(controller.orbit().target(), start + glm::vec3(0.5f * distance, 0.0f, 0.0f), kEpsilon);
 }

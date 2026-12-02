@@ -6,13 +6,11 @@ namespace {
 
 constexpr double kEpsilon = 1e-6;
 
-// x 가 2 이상인 곳은 벽이다.
 bool wallAtXTwo(const glm::vec3& position)
 {
     return position.x >= 2.0f;
 }
 
-// x 나 z 가 2 이상인 곳은 벽이다 (모서리).
 bool cornerAtTwo(const glm::vec3& position)
 {
     return position.x >= 2.0f || position.z >= 2.0f;

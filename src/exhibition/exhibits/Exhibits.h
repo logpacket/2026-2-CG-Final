@@ -15,5 +15,4 @@ struct ExhibitSpec {
     float yawRadians = 0.0f;
 };
 
-// 확장: 부품을 더하려면 Exhibits.cpp 의 목록에 한 줄을 추가한다.
 std::vector<ExhibitSpec> exhibitSpecs();

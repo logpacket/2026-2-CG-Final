@@ -19,6 +19,4 @@ struct InputState {
 
 ButtonState nextButtonState(const ButtonState& previous, bool isDown);
 
-// UI(ImGui) 가 마우스를 쓰고 있을 때 3D 장면에 넘길 입력. 이번 프레임에 새로 누른 버튼과 휠을 지운다.
-// 장면에서 이미 시작한 드래그(down)와 떼기(released)는 그대로 두어, 커서가 UI 위로 지나가도 드래그가 이어진다.
 InputState withoutNewMouseInput(InputState input);

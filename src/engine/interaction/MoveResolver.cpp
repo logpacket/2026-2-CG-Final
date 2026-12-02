@@ -14,7 +14,6 @@ MoveResult resolveMove(const glm::vec3& current, const glm::vec3& target,
     if (!collidesAt(alongZ)) {
         return {alongZ, MoveOutcome::Slid};
     }
-    // 지금 자리부터 겹쳐 있으면(충돌 처리를 끈 채 겹쳐 놓고 다시 켰을 때) 떼어 낼 수 있게 그대로 옮긴다.
     if (collidesAt(current)) {
         return {target, MoveOutcome::Escaping};
     }

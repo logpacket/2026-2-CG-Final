@@ -25,7 +25,6 @@ void PartInteraction::update(const InputState& input, const Ray& cursorRay, Exhi
     isBlocked_ = outcome != MoveOutcome::Reached;
 }
 
-// 빈 곳을 누르면 선택을 풀고, 부품을 누르면 그 부품을 고르고 집는다.
 void PartInteraction::grabUnderCursor(const Ray& cursorRay, const ExhibitSet& exhibits)
 {
     const std::optional<ExhibitHit> hit = exhibits.pick(cursorRay);

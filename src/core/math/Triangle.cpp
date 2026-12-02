@@ -10,7 +10,6 @@
 
 namespace {
 
-// 광선 방향이나 변이 정규화되지 않은 값이라 아주 작은 값만 평행으로 본다.
 constexpr float kParallelEpsilon = 1e-12f;
 constexpr float kMinAxisLengthSquared = 1e-12f;
 
@@ -27,7 +26,6 @@ Interval project(const Triangle& triangle, const glm::vec3& axis)
     return {std::min({a, b, c}), std::max({a, b, c})};
 }
 
-// axis 에 투영한 두 구간이 떨어져 있으면 그 축이 두 삼각형을 가른다. 길이가 0 인 축은 아무것도 가르지 않는다.
 bool separates(const glm::vec3& axis, const Triangle& first, const Triangle& second)
 {
     if (glm::dot(axis, axis) < kMinAxisLengthSquared) {
@@ -54,7 +52,6 @@ std::optional<float> raycast(const Ray& ray, const Triangle& triangle)
     if (std::abs(determinant) < kParallelEpsilon) {
         return std::nullopt;
     }
-    // (u, v) 는 삼각형 안의 무게중심 좌표다. 둘 다 0 이상이고 합이 1 이하면 안쪽이다.
     const float inverse = 1.0f / determinant;
     const glm::vec3 s = ray.origin - triangle.a;
     const float u = glm::dot(s, p) * inverse;
@@ -79,7 +76,6 @@ Triangle Triangle::transformed(const glm::mat4& matrix) const
             glm::vec3(matrix * glm::vec4(c, 1.0f))};
 }
 
-// 검사하는 축: 두 면 노멀, 변끼리의 외적 9개, 같은 평면에 놓였을 때를 위한 면 노멀 × 변 6개
 bool Triangle::overlaps(const Triangle& other) const
 {
     const Triangle& first = *this;

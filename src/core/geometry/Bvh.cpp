@@ -41,7 +41,6 @@ float volume(const Aabb& box)
     return size.x * size.y * size.z;
 }
 
-// 상자가 겹치는 노드 쌍에서 first 를 나눌지. 리프가 아닌 쪽을, 둘 다 내부 노드면 상자가 큰 쪽을 나눈다.
 bool splitsFirst(const BvhNode& first, const BvhNode& second, const Aabb& secondBounds)
 {
     return !first.isLeaf() && (second.isLeaf() || volume(first.bounds) >= volume(secondBounds));
@@ -59,7 +58,6 @@ Bvh::Bvh(const MeshData& mesh) : triangles_(trianglesOf(mesh))
     build(0, 0, static_cast<std::uint32_t>(triangles_.size()));
 }
 
-// 가장 긴 축을 따라 무게중심의 중앙값에서 둘로 나눈다. 늘 절반씩 나뉘므로 트리 깊이가 log2(삼각형 수) 쯤으로 고르다.
 void Bvh::build(std::uint32_t nodeIndex, std::uint32_t firstTriangle, std::uint32_t triangleCount)
 {
     const auto first = triangles_.begin() + static_cast<std::ptrdiff_t>(firstTriangle);
@@ -109,7 +107,6 @@ std::optional<float> Bvh::raycast(const Ray& rayModel) const
     while (!pending.empty()) {
         const BvhNode& node = nodes_[pending.back()];
         pending.pop_back();
-        // 이미 찾은 교차보다 먼 상자는 볼 필요가 없다. (::raycast 는 이 멤버가 아니라 Ray.h 의 함수다)
         const std::optional<float> boxDistance = ::raycast(rayModel, node.bounds);
         if (!boxDistance.has_value() || (nearest.has_value() && *boxDistance > *nearest)) {
             continue;
@@ -129,14 +126,12 @@ std::optional<float> Bvh::raycast(const Ray& rayModel) const
     return nearest;
 }
 
-// 두 트리를 함께 내려간다. 상자가 겹치는 노드 쌍만 남기고, 둘 다 리프가 되면 삼각형끼리 검사한다.
 bool Bvh::overlaps(const glm::mat4& worldFromThis, const Bvh& other, const glm::mat4& worldFromOther) const
 {
     if (empty() || other.empty()) {
         return false;
     }
     const glm::mat4 thisFromOther = glm::inverse(worldFromThis) * worldFromOther;
-    // other 의 노드 상자를 이 좌표계로 옮긴 값. 실제로 방문하는 노드만 처음 볼 때 한 번 계산한다.
     std::vector<std::optional<Aabb>> otherBoundsHere(other.nodes_.size());
     const auto boundsOfOther = [&](std::uint32_t index) -> const Aabb& {
         std::optional<Aabb>& cached = otherBoundsHere[index];

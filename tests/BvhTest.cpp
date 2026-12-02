@@ -18,12 +18,10 @@ namespace {
 
 constexpr float kTolerance = 1e-4f;
 
-// 테스트가 매번 같은 값을 쓰도록 하는 간단한 의사 난수
 class Random {
 public:
     explicit Random(std::uint32_t seed) : state_(seed) {}
 
-    // 0 ~ 1
     float next()
     {
         state_ = state_ * 1664525U + 1013904223U;
@@ -35,7 +33,6 @@ private:
     std::uint32_t state_;
 };
 
-// x, z 가 0 ~ n 인 격자를 삼각형으로 나누고 높이를 물결처럼 바꾼 메시 (삼각형 2n² 개)
 MeshData wavyGrid(int n)
 {
     MeshData mesh;
@@ -182,7 +179,6 @@ TEST_CASE(bvhOverlapMatchesEveryTrianglePairCheck)
         CHECK(box.overlaps(boxModel, grid, gridModel) == expected);
         ++(expected ? overlapping : separate);
     }
-    // 두 경우가 모두 나와야 의미 있는 비교다.
     CHECK(overlapping > 0);
     CHECK(separate > 0);
 }

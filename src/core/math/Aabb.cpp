@@ -39,8 +39,6 @@ glm::vec3 Aabb::size() const
     return max - min;
 }
 
-// 꼭짓점 8개를 하나씩 옮기는 대신 중심과 반지름만 옮긴다 (Arvo, Graphics Gems 1990). 결과는 같고 훨씬 빠르다.
-// 새 반지름의 각 성분은 행렬의 회전·크기 부분을 절댓값으로 바꿔 원래 반지름에 곱한 값이다.
 Aabb Aabb::transformed(const glm::mat4& matrix) const
 {
     Aabb result;

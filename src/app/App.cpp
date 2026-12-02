@@ -28,7 +28,7 @@ Material floorMaterial()
 }
 
 constexpr glm::vec3 kSelectedColor{1.0f, 0.85f, 0.4f};
-constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};  // 끌고 있는 부품이 다른 부품에 부딪혔다
+constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};
 constexpr float kHighlightAmount = 0.45f;
 
 float keyAxis(const Window& window, int positiveKey, int negativeKey)
@@ -73,7 +73,6 @@ void App::run()
     }
 }
 
-// 시점을 먼저 움직이고, 움직인 시점에서 커서 광선을 만들어 부품 조작에 쓴다.
 void App::update()
 {
     handleKeys();
@@ -99,7 +98,6 @@ void App::handleKeys()
 
 void App::render()
 {
-    // 창 크기가 바뀌어도 매 프레임 현재 크기로 뷰포트와 화면 비율을 맞춘다.
     renderer_.beginFrame(cameraController_.camera(), lighting_, window_.framebufferSize(),
                          settings_.clearColor);
     renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
@@ -127,14 +125,12 @@ void App::drawUi()
     }
 }
 
-// ImGui 창 위에서 시작한 클릭과 휠은 3D 장면으로 넘기지 않는다.
 InputState App::sceneInput() const
 {
     const InputState& input = window_.input();
     return imgui_.wantsMouse() ? withoutNewMouseInput(input) : input;
 }
 
-// WASD: x = D - A (화면 오른쪽), y = W - S (화면 안쪽). ImGui 가 키보드를 쓰는 동안은 움직이지 않는다.
 glm::vec2 App::panAxes() const
 {
     if (imgui_.wantsKeyboard()) {
@@ -151,7 +147,6 @@ Ray App::cursorRay(const InputState& input) const
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
 }
 
-// 선택된 부품은 밝게, 다른 부품에 부딪힌 채 끌고 있으면 빨갛게 보인다.
 Material App::displayMaterial(std::size_t index) const
 {
     const Material& material = exhibits_[index].material;
