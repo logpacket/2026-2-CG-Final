@@ -13,8 +13,15 @@ constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
 constexpr const char* kWindowTitle = "Interactive 3D Virtual Exhibition";
 constexpr float kFloorSizeMeters = 24.0f;
-// 짙은 회색의 거친 비금속 바닥
-constexpr Material kFloorMaterial{/*baseColor=*/{0.20f, 0.21f, 0.23f}, /*metallic=*/0.0f, /*roughness=*/0.9f};
+
+Material floorMaterial()
+{
+    Material material;
+    material.baseColor = glm::vec3(0.20f, 0.21f, 0.23f);
+    material.metallic = 0.0f;
+    material.roughness = 0.9f;
+    return material;
+}
 
 }  // namespace
 
@@ -66,7 +73,7 @@ void App::render()
 {
     // 창 크기가 바뀌어도 매 프레임 현재 크기로 뷰포트와 화면 비율을 맞춘다.
     renderer_.beginFrame(camera_, lighting_, window_.framebufferSize(), settings_.clearColor);
-    renderer_.draw(floor_, kFloorMaterial, glm::mat4(1.0f));
+    renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
     for (const Exhibit& exhibit : exhibits_) {
         renderer_.draw(exhibit.mesh, exhibit.material, exhibit.transform.matrix());
     }
