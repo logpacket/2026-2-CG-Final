@@ -44,12 +44,11 @@ TEST_CASE(matrixScalesThenRotatesThenTranslates)
                     kEpsilon);
 }
 
-TEST_CASE(placeOnFloorPutsLowestPointOnFloorAtRequestedSpot)
+TEST_CASE(placedOnFloorPutsLowestPointOnFloorAtRequestedSpot)
 {
     // 원점에서 떨어져 공중에 뜬 모델 (assets 의 점화 플러그처럼)
     const Aabb local = boxFrom(glm::vec3(4.0f, 2.0f, -1.0f), glm::vec3(6.0f, 5.0f, 1.0f));
-    Transform transform;
-    placeOnFloor(transform, local, glm::vec2(-3.0f, 7.0f));
+    const Transform transform = placedOnFloor(Transform{}, local, glm::vec2(-3.0f, 7.0f));
 
     const Aabb placed = local.transformed(transform.matrix());
     CHECK_NEAR(placed.min.y, 0.0, kEpsilon);
@@ -57,24 +56,24 @@ TEST_CASE(placeOnFloorPutsLowestPointOnFloorAtRequestedSpot)
     CHECK_NEAR(placed.center().z, 7.0, kEpsilon);
 }
 
-TEST_CASE(placeOnFloorKeepsRotationAndScale)
+TEST_CASE(placedOnFloorKeepsRotationAndScale)
 {
     // x축으로 긴 막대를 z축을 중심으로 90도 세우고 절반으로 줄이면 높이 2 m 가 된다.
     const Aabb local = boxFrom(glm::vec3(-2.0f, -0.5f, -0.5f), glm::vec3(2.0f, 0.5f, 0.5f));
-    Transform transform;
-    transform.rotation = glm::angleAxis(kQuarterTurnRadians, glm::vec3(0.0f, 0.0f, 1.0f));
-    transform.scale = glm::vec3(0.5f);
-    placeOnFloor(transform, local, glm::vec2(0.0f));
+    Transform standing;
+    standing.rotation = glm::angleAxis(kQuarterTurnRadians, glm::vec3(0.0f, 0.0f, 1.0f));
+    standing.scale = glm::vec3(0.5f);
+    const Transform transform = placedOnFloor(standing, local, glm::vec2(0.0f));
 
     const Aabb placed = local.transformed(transform.matrix());
     CHECK_NEAR(placed.min.y, 0.0, kEpsilon);
     CHECK_NEAR(placed.max.y, 2.0, kEpsilon);
     CHECK_VEC3_NEAR(transform.scale, glm::vec3(0.5f), kEpsilon);
+    CHECK_NEAR(glm::dot(transform.rotation, standing.rotation), 1.0, kEpsilon);
 }
 
-TEST_CASE(placeOnFloorWithEmptyBoundsUsesFloorSpot)
+TEST_CASE(placedOnFloorWithEmptyBoundsUsesFloorSpot)
 {
-    Transform transform;
-    placeOnFloor(transform, Aabb{}, glm::vec2(2.0f, -1.0f));
+    const Transform transform = placedOnFloor(Transform{}, Aabb{}, glm::vec2(2.0f, -1.0f));
     CHECK_VEC3_NEAR(transform.position, glm::vec3(2.0f, 0.0f, -1.0f), kEpsilon);
 }

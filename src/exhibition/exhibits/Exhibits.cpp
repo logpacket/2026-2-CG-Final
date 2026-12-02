@@ -46,11 +46,11 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
     std::vector<Exhibit> exhibits;
     exhibits.reserve(specs.size());
     for (const ExhibitSpec& spec : specs) {
-        Mesh mesh(loadMeshOrBox(spec.objPath));
-        Transform transform;
-        transform.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
-        placeOnFloor(transform, mesh.bounds(), spec.floorPositionXZ);
-        exhibits.push_back({std::move(mesh), spec.material, transform});
+        const MeshData data = loadMeshOrBox(spec.objPath);
+        Transform rotated;
+        rotated.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
+        const Transform transform = placedOnFloor(rotated, computeBounds(data), spec.floorPositionXZ);
+        exhibits.push_back({Mesh(data), spec.material, transform});
     }
     return exhibits;
 }
