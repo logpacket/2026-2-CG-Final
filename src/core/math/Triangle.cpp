@@ -1,6 +1,7 @@
 #include "core/math/Triangle.h"
 
 #include <glm/geometric.hpp>
+#include <glm/vec4.hpp>
 
 #include <algorithm>
 #include <array>
@@ -44,7 +45,7 @@ std::array<glm::vec3, 3> edgesOf(const Triangle& triangle)
 
 }  // namespace
 
-std::optional<float> intersect(const Ray& ray, const Triangle& triangle)
+std::optional<float> raycast(const Ray& ray, const Triangle& triangle)
 {
     const glm::vec3 edge1 = triangle.b - triangle.a;
     const glm::vec3 edge2 = triangle.c - triangle.a;
@@ -72,9 +73,17 @@ std::optional<float> intersect(const Ray& ray, const Triangle& triangle)
     return t;
 }
 
-// 검사하는 축: 두 면 노멀, 변끼리의 외적 9개, 같은 평면에 놓였을 때를 위한 면 노멀 × 변 6개
-bool intersects(const Triangle& first, const Triangle& second)
+Triangle Triangle::transformed(const glm::mat4& matrix) const
 {
+    return {glm::vec3(matrix * glm::vec4(a, 1.0f)), glm::vec3(matrix * glm::vec4(b, 1.0f)),
+            glm::vec3(matrix * glm::vec4(c, 1.0f))};
+}
+
+// 검사하는 축: 두 면 노멀, 변끼리의 외적 9개, 같은 평면에 놓였을 때를 위한 면 노멀 × 변 6개
+bool Triangle::overlaps(const Triangle& other) const
+{
+    const Triangle& first = *this;
+    const Triangle& second = other;
     const std::array<glm::vec3, 3> edgesA = edgesOf(first);
     const std::array<glm::vec3, 3> edgesB = edgesOf(second);
     const glm::vec3 normalA = glm::cross(edgesA[0], edgesA[1]);

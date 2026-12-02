@@ -4,6 +4,7 @@
 #include "core/FrameTimer.h"
 #include "core/InputState.h"
 #include "core/math/Ray.h"
+#include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/interaction/PartDragger.h"
 #include "engine/platform/ImGuiLayer.h"
@@ -35,6 +36,7 @@ private:
     void render();
     void drawUi();
 
+    Material displayMaterial(std::size_t index) const;
     Ray cursorRay(const InputState& input) const;
 
     Window window_;
@@ -48,7 +50,7 @@ private:
     bool orbiting_ = false;  // 3D 화면에서 시작한 오른쪽 드래그 중이다
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
-    bool moveBlocked_ = false;  // 이번 드래그가 다른 부품에 막혀 있다
+    bool moveBlocked_ = false;  // 이번 드래그가 다른 부품에 부딪혔다 (MoveOutcome::Reached 가 아니다)
 
     Lighting lighting_;
 

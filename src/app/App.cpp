@@ -23,7 +23,7 @@ constexpr float kOrbitRadiansPerPixel = 0.005f;
 constexpr float kPanSpeedPerDistance = 0.5f;  // 1초에 카메라 거리의 절반만큼 움직인다. 멀리서 볼수록 빠르다
 
 constexpr glm::vec3 kSelectedColor{1.0f, 0.85f, 0.4f};
-constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};  // 다른 부품에 막혀 원하는 곳까지 못 갔다
+constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};  // 끌고 있는 부품이 다른 부품에 부딪혔다
 constexpr float kHighlightAmount = 0.45f;
 
 // positiveKey 만 누르면 1, negativeKey 만 누르면 -1, 둘 다 누르거나 안 누르면 0
@@ -141,10 +141,11 @@ void App::updateDrag(const InputState& input)
     if (!target.has_value()) {
         return;
     }
+    const glm::vec3 onFloor = clampToFloor(*target);
     if (settings_.collisionEnabled) {
-        moveBlocked_ = moveExhibit(exhibits_, *selected_, clampToFloor(*target)).blocked;
+        moveBlocked_ = moveExhibit(exhibits_, *selected_, onFloor).outcome != MoveOutcome::Reached;
     } else {
-        exhibits_[*selected_].transform.position = clampToFloor(*target);
+        exhibits_[*selected_].transform.position = onFloor;
         moveBlocked_ = false;
     }
 }
@@ -169,10 +170,7 @@ void App::render()
     renderer_.draw(floor_, kFloorMaterial, glm::mat4(1.0f));
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
-        const Material material =
-            selected_ == i ? highlighted(exhibit.material, moveBlocked_ ? kBlockedColor : kSelectedColor)
-                           : exhibit.material;
-        renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
+        renderer_.draw(exhibit.mesh, displayMaterial(i), exhibit.transform.matrix());
     }
     renderer_.endFrame();
     VE_GL_CHECK();  // 어디서 났는지 모르는 GL 오류를 매 프레임 한 번 잡는다
@@ -192,6 +190,16 @@ void App::drawUi()
     if (settings_.vsync != window_.isVSync()) {
         window_.setVSync(settings_.vsync);
     }
+}
+
+// 선택된 부품은 밝게, 다른 부품에 부딪힌 채 끌고 있으면 빨갛게 보인다.
+Material App::displayMaterial(std::size_t index) const
+{
+    const Material& material = exhibits_[index].material;
+    if (selected_ != index) {
+        return material;
+    }
+    return highlighted(material, moveBlocked_ ? kBlockedColor : kSelectedColor);
 }
 
 Ray App::cursorRay(const InputState& input) const

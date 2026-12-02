@@ -16,6 +16,8 @@ struct Ray {
     glm::vec3 direction{0.0f, 0.0f, -1.0f};
 
     glm::vec3 at(float t) const { return origin + direction * t; }
+    // matrix 로 옮긴 광선. 방향을 정규화하지 않으므로 옮긴 공간에서 구한 t 를 원래 공간에서도 쓸 수 있다.
+    Ray transformed(const glm::mat4& matrix) const;
 };
 
 // 창 좌표(왼쪽 위가 원점, y 가 아래로)를 NDC(가운데가 원점, y 가 위로, -1 ~ 1)로 바꾼다.
@@ -26,7 +28,7 @@ glm::vec2 windowToNdc(const glm::vec2& pointWindow, const glm::vec2& windowSize)
 Ray rayThroughNdc(const glm::vec2& ndc, const glm::mat4& inverseViewProjection);
 
 // 광선이 상자와 처음 만나는 거리 t (0 이상). 시작점이 상자 안이면 0 이다.
-std::optional<float> intersect(const Ray& ray, const Aabb& box);
+std::optional<float> raycast(const Ray& ray, const Aabb& box);
 
 // 광선이 높이 y 인 수평면과 만나는 거리 t (0 이상). 평면과 평행하거나 평면이 뒤쪽에 있으면 nullopt.
-std::optional<float> intersectHorizontalPlane(const Ray& ray, float y);
+std::optional<float> raycastHorizontalPlane(const Ray& ray, float y);

@@ -1,7 +1,6 @@
 #include "core/geometry/Bvh.h"
 
 #include <glm/matrix.hpp>
-#include <glm/vec4.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -23,10 +22,9 @@ std::vector<Triangle> trianglesOf(const MeshData& mesh)
     return triangles;
 }
 
-// 무게중심의 3배. 비교에만 쓰므로 3 으로 나누지 않는다.
-glm::vec3 centroidTimesThree(const Triangle& triangle)
+glm::vec3 centroid(const Triangle& triangle)
 {
-    return triangle.a + triangle.b + triangle.c;
+    return (triangle.a + triangle.b + triangle.c) / 3.0f;
 }
 
 int longestAxis(const glm::vec3& size)
@@ -37,30 +35,16 @@ int longestAxis(const glm::vec3& size)
     return size.y >= size.z ? 1 : 2;
 }
 
-Triangle transformed(const Triangle& triangle, const glm::mat4& matrix)
-{
-    return {glm::vec3(matrix * glm::vec4(triangle.a, 1.0f)), glm::vec3(matrix * glm::vec4(triangle.b, 1.0f)),
-            glm::vec3(matrix * glm::vec4(triangle.c, 1.0f))};
-}
-
 float volume(const Aabb& box)
 {
     const glm::vec3 size = box.size();
     return size.x * size.y * size.z;
 }
 
-bool leavesIntersect(const Bvh& a, const BvhNode& leafA, const Bvh& b, const BvhNode& leafB,
-                     const glm::mat4& aFromB)
+// 상자가 겹치는 노드 쌍에서 first 를 나눌지. 리프가 아닌 쪽을, 둘 다 내부 노드면 상자가 큰 쪽을 나눈다.
+bool splitsFirst(const BvhNode& first, const BvhNode& second, const Aabb& secondBounds)
 {
-    for (std::uint32_t j = 0; j < leafB.triangleCount; ++j) {
-        const Triangle triangleB = transformed(b.triangles()[leafB.firstTriangle + j], aFromB);
-        for (std::uint32_t i = 0; i < leafA.triangleCount; ++i) {
-            if (intersects(a.triangles()[leafA.firstTriangle + i], triangleB)) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return !first.isLeaf() && (second.isLeaf() || volume(first.bounds) >= volume(secondBounds));
 }
 
 }  // namespace
@@ -86,7 +70,7 @@ void Bvh::build(std::uint32_t nodeIndex, std::uint32_t firstTriangle, std::uint3
         node.bounds.expand(it->a);
         node.bounds.expand(it->b);
         node.bounds.expand(it->c);
-        centroidBounds.expand(centroidTimesThree(*it));
+        centroidBounds.expand(centroid(*it));
     }
     if (triangleCount <= kMaxLeafTriangles) {
         node.firstTriangle = firstTriangle;
@@ -99,7 +83,7 @@ void Bvh::build(std::uint32_t nodeIndex, std::uint32_t firstTriangle, std::uint3
     const std::uint32_t half = triangleCount / 2;
     const auto middle = first + static_cast<std::ptrdiff_t>(half);
     std::nth_element(first, middle, last, [axis](const Triangle& lhs, const Triangle& rhs) {
-        return centroidTimesThree(lhs)[axis] < centroidTimesThree(rhs)[axis];
+        return centroid(lhs)[axis] < centroid(rhs)[axis];
     });
 
     node.firstChild = static_cast<std::uint32_t>(nodes_.size());
@@ -110,18 +94,23 @@ void Bvh::build(std::uint32_t nodeIndex, std::uint32_t firstTriangle, std::uint3
     build(node.firstChild + 1, firstTriangle + half, triangleCount - half);
 }
 
-std::optional<float> raycast(const Bvh& bvh, const Ray& ray)
+Aabb Bvh::bounds() const
 {
-    if (bvh.empty()) {
+    return empty() ? Aabb{} : nodes_.front().bounds;
+}
+
+std::optional<float> Bvh::raycast(const Ray& rayModel) const
+{
+    if (empty()) {
         return std::nullopt;
     }
     std::optional<float> nearest;
     std::vector<std::uint32_t> pending{0};
     while (!pending.empty()) {
-        const BvhNode& node = bvh.nodes()[pending.back()];
+        const BvhNode& node = nodes_[pending.back()];
         pending.pop_back();
-        // 이미 찾은 교차보다 먼 상자는 볼 필요가 없다.
-        const std::optional<float> boxDistance = intersect(ray, node.bounds);
+        // 이미 찾은 교차보다 먼 상자는 볼 필요가 없다. (::raycast 는 이 멤버가 아니라 Ray.h 의 함수다)
+        const std::optional<float> boxDistance = ::raycast(rayModel, node.bounds);
         if (!boxDistance.has_value() || (nearest.has_value() && *boxDistance > *nearest)) {
             continue;
         }
@@ -131,7 +120,7 @@ std::optional<float> raycast(const Bvh& bvh, const Ray& ray)
             continue;
         }
         for (std::uint32_t i = 0; i < node.triangleCount; ++i) {
-            const std::optional<float> t = intersect(ray, bvh.triangles()[node.firstTriangle + i]);
+            const std::optional<float> t = ::raycast(rayModel, triangles_[node.firstTriangle + i]);
             if (t.has_value() && (!nearest.has_value() || *t < *nearest)) {
                 nearest = t;
             }
@@ -141,47 +130,56 @@ std::optional<float> raycast(const Bvh& bvh, const Ray& ray)
 }
 
 // 두 트리를 함께 내려간다. 상자가 겹치는 노드 쌍만 남기고, 둘 다 리프가 되면 삼각형끼리 검사한다.
-bool intersects(const Bvh& a, const glm::mat4& worldFromA, const Bvh& b, const glm::mat4& worldFromB)
+bool Bvh::overlaps(const glm::mat4& worldFromThis, const Bvh& other, const glm::mat4& worldFromOther) const
 {
-    if (a.empty() || b.empty()) {
+    if (empty() || other.empty()) {
         return false;
     }
-    const glm::mat4 aFromB = glm::inverse(worldFromA) * worldFromB;
-    // B 의 노드 상자를 A 좌표계로 옮긴 값. 실제로 방문하는 노드만 처음 볼 때 한 번 계산한다.
-    std::vector<Aabb> boundsBInA(b.nodes().size());
-    std::vector<bool> isBoundsKnown(b.nodes().size(), false);
-    const auto boundsOfB = [&](std::uint32_t index) -> const Aabb& {
-        if (!isBoundsKnown[index]) {
-            boundsBInA[index] = b.nodes()[index].bounds.transformed(aFromB);
-            isBoundsKnown[index] = true;
+    const glm::mat4 thisFromOther = glm::inverse(worldFromThis) * worldFromOther;
+    // other 의 노드 상자를 이 좌표계로 옮긴 값. 실제로 방문하는 노드만 처음 볼 때 한 번 계산한다.
+    std::vector<std::optional<Aabb>> otherBoundsHere(other.nodes_.size());
+    const auto boundsOfOther = [&](std::uint32_t index) -> const Aabb& {
+        std::optional<Aabb>& cached = otherBoundsHere[index];
+        if (!cached.has_value()) {
+            cached = other.nodes_[index].bounds.transformed(thisFromOther);
         }
-        return boundsBInA[index];
+        return *cached;
     };
 
     std::vector<std::pair<std::uint32_t, std::uint32_t>> pending{{0, 0}};
     while (!pending.empty()) {
-        const auto [indexA, indexB] = pending.back();
+        const auto [index, otherIndex] = pending.back();
         pending.pop_back();
-        const BvhNode& nodeA = a.nodes()[indexA];
-        const BvhNode& nodeB = b.nodes()[indexB];
-        const Aabb& boundsB = boundsOfB(indexB);
-        if (!nodeA.bounds.overlaps(boundsB)) {
+        const BvhNode& node = nodes_[index];
+        const BvhNode& otherNode = other.nodes_[otherIndex];
+        const Aabb& otherBounds = boundsOfOther(otherIndex);
+        if (!node.bounds.overlaps(otherBounds)) {
             continue;
         }
-        if (nodeA.isLeaf() && nodeB.isLeaf()) {
-            if (leavesIntersect(a, nodeA, b, nodeB, aFromB)) {
+        if (node.isLeaf() && otherNode.isLeaf()) {
+            if (leavesOverlap(node, other, otherNode, thisFromOther)) {
                 return true;
             }
-            continue;
-        }
-        // 리프가 아닌 쪽을, 둘 다 내부 노드면 상자가 큰 쪽을 나눈다.
-        const bool splitA = !nodeA.isLeaf() && (nodeB.isLeaf() || volume(nodeA.bounds) >= volume(boundsB));
-        if (splitA) {
-            pending.emplace_back(nodeA.firstChild, indexB);
-            pending.emplace_back(nodeA.firstChild + 1, indexB);
+        } else if (splitsFirst(node, otherNode, otherBounds)) {
+            pending.emplace_back(node.firstChild, otherIndex);
+            pending.emplace_back(node.firstChild + 1, otherIndex);
         } else {
-            pending.emplace_back(indexA, nodeB.firstChild);
-            pending.emplace_back(indexA, nodeB.firstChild + 1);
+            pending.emplace_back(index, otherNode.firstChild);
+            pending.emplace_back(index, otherNode.firstChild + 1);
+        }
+    }
+    return false;
+}
+
+bool Bvh::leavesOverlap(const BvhNode& leaf, const Bvh& other, const BvhNode& otherLeaf,
+                        const glm::mat4& thisFromOther) const
+{
+    for (std::uint32_t j = 0; j < otherLeaf.triangleCount; ++j) {
+        const Triangle otherHere = other.triangles_[otherLeaf.firstTriangle + j].transformed(thisFromOther);
+        for (std::uint32_t i = 0; i < leaf.triangleCount; ++i) {
+            if (triangles_[leaf.firstTriangle + i].overlaps(otherHere)) {
+                return true;
+            }
         }
     }
     return false;

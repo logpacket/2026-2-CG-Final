@@ -65,7 +65,7 @@ std::optional<float> raycastEveryTriangle(const Bvh& bvh, const Ray& ray)
 {
     std::optional<float> nearest;
     for (const Triangle& triangle : bvh.triangles()) {
-        const std::optional<float> t = intersect(ray, triangle);
+        const std::optional<float> t = raycast(ray, triangle);
         if (t.has_value() && (!nearest.has_value() || *t < *nearest)) {
             nearest = t;
         }
@@ -73,18 +73,12 @@ std::optional<float> raycastEveryTriangle(const Bvh& bvh, const Ray& ray)
     return nearest;
 }
 
-Triangle toWorld(const Triangle& triangle, const glm::mat4& model)
-{
-    return {glm::vec3(model * glm::vec4(triangle.a, 1.0f)), glm::vec3(model * glm::vec4(triangle.b, 1.0f)),
-            glm::vec3(model * glm::vec4(triangle.c, 1.0f))};
-}
-
-bool intersectsEveryPair(const Bvh& a, const glm::mat4& worldFromA, const Bvh& b, const glm::mat4& worldFromB)
+bool overlapsEveryPair(const Bvh& a, const glm::mat4& worldFromA, const Bvh& b, const glm::mat4& worldFromB)
 {
     for (const Triangle& triangleA : a.triangles()) {
-        const Triangle worldA = toWorld(triangleA, worldFromA);
+        const Triangle worldA = triangleA.transformed(worldFromA);
         for (const Triangle& triangleB : b.triangles()) {
-            if (intersects(worldA, toWorld(triangleB, worldFromB))) {
+            if (worldA.overlaps(triangleB.transformed(worldFromB))) {
                 return true;
             }
         }
@@ -162,7 +156,7 @@ TEST_CASE(bvhRaycastMatchesEveryTriangleCheck)
         const Ray ray{origin, aim - origin};
 
         const std::optional<float> expected = raycastEveryTriangle(bvh, ray);
-        const std::optional<float> actual = raycast(bvh, ray);
+        const std::optional<float> actual = bvh.raycast(ray);
         CHECK(actual.has_value() == expected.has_value());
         if (actual.has_value() && expected.has_value()) {
             CHECK_NEAR(*actual, *expected, kTolerance);
@@ -183,9 +177,9 @@ TEST_CASE(bvhOverlapMatchesEveryTrianglePairCheck)
     for (int i = 0; i < 48; ++i) {
         const glm::mat4 boxModel =
             randomPlacement(random, glm::vec3(-5.0f, -1.5f, -5.0f), glm::vec3(5.0f, 1.5f, 5.0f));
-        const bool expected = intersectsEveryPair(grid, gridModel, box, boxModel);
-        CHECK(intersects(grid, gridModel, box, boxModel) == expected);
-        CHECK(intersects(box, boxModel, grid, gridModel) == expected);
+        const bool expected = overlapsEveryPair(grid, gridModel, box, boxModel);
+        CHECK(grid.overlaps(gridModel, box, boxModel) == expected);
+        CHECK(box.overlaps(boxModel, grid, gridModel) == expected);
         ++(expected ? overlapping : separate);
     }
     // 두 경우가 모두 나와야 의미 있는 비교다.
@@ -198,6 +192,7 @@ TEST_CASE(emptyBvhNeverHits)
     const Bvh empty;
     const Bvh box(makeBox(glm::vec3(1.0f)));
     CHECK(empty.empty());
-    CHECK(!raycast(empty, Ray{glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)}).has_value());
-    CHECK(!intersects(empty, glm::mat4(1.0f), box, glm::mat4(1.0f)));
+    CHECK(!empty.raycast(Ray{glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)}).has_value());
+    CHECK(!empty.overlaps(glm::mat4(1.0f), box, glm::mat4(1.0f)));
+    CHECK(empty.bounds().isEmpty());
 }

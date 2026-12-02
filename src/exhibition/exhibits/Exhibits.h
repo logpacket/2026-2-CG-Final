@@ -2,7 +2,6 @@
 #pragma once
 
 #include "core/geometry/Bvh.h"
-#include "core/math/Aabb.h"
 #include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
@@ -28,8 +27,7 @@ struct ExhibitSpec {
 // 불러와서 GPU 에 올린 부품
 struct Exhibit {
     Mesh mesh;
-    Aabb localBounds;  // 모델 좌표계의 경계 상자
-    Bvh bvh;           // 피킹과 충돌 검사에 쓰는 모델 좌표계의 BVH
+    Bvh bvh;  // 피킹과 충돌 검사에 쓰는 모델 좌표계의 BVH. 모델 좌표계의 경계 상자도 여기서 얻는다
     Material material;
     Transform transform;
 };
@@ -48,9 +46,6 @@ struct ExhibitHit {
 
 // 광선에 가장 먼저 맞는 부품. 부품의 표면(삼각형)에 맞아야 한다.
 std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray);
-
-// index 번 부품을 candidate 위치·회전·크기로 놓았을 때 다른 부품과 겹치는지
-bool collidesWithOthers(const std::vector<Exhibit>& exhibits, std::size_t index, const Transform& candidate);
 
 // index 번 부품을 target 위치로 옮기되, 다른 부품과 겹치지 않게 한다 (resolveMove 참고).
 MoveResult moveExhibit(std::vector<Exhibit>& exhibits, std::size_t index, const glm::vec3& target);

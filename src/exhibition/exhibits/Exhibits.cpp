@@ -7,7 +7,6 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/matrix.hpp>
-#include <glm/vec4.hpp>
 
 #include <cstdio>
 #include <stdexcept>
@@ -28,12 +27,32 @@ MeshData loadMeshOrBox(const std::string& objPath)
     }
 }
 
-// 월드 광선을 모델 좌표계로 옮긴다. 방향을 정규화하지 않으므로 거리 t 가 월드와 같다.
-Ray toModel(const Ray& rayWorld, const glm::mat4& model)
+// model 행렬로 놓았을 때 부품을 감싸는 월드 AABB
+Aabb worldBounds(const Exhibit& exhibit, const glm::mat4& model)
 {
-    const glm::mat4 modelFromWorld = glm::inverse(model);
-    return {glm::vec3(modelFromWorld * glm::vec4(rayWorld.origin, 1.0f)),
-            glm::vec3(modelFromWorld * glm::vec4(rayWorld.direction, 0.0f))};
+    return exhibit.bvh.bounds().transformed(model);
+}
+
+// index 번 부품을 candidate 위치·회전·크기로 놓았을 때 다른 부품과 겹치는지
+bool collidesWithOthers(const std::vector<Exhibit>& exhibits, std::size_t index, const Transform& candidate)
+{
+    const Exhibit& moving = exhibits[index];
+    const glm::mat4 movingModel = candidate.matrix();
+    const Aabb movingBounds = worldBounds(moving, movingModel);
+    for (std::size_t i = 0; i < exhibits.size(); ++i) {
+        if (i == index) {
+            continue;
+        }
+        const glm::mat4 otherModel = exhibits[i].transform.matrix();
+        // 월드 AABB 가 떨어져 있으면 삼각형까지 볼 필요가 없다.
+        if (!movingBounds.overlaps(worldBounds(exhibits[i], otherModel))) {
+            continue;
+        }
+        if (moving.bvh.overlaps(movingModel, exhibits[i].bvh, otherModel)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 }  // namespace
@@ -60,9 +79,9 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
         const MeshData data = loadMeshOrBox(spec.objPath);
         Transform rotated;
         rotated.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
-        const Aabb localBounds = computeBounds(data);
-        const Transform transform = placedOnFloor(rotated, localBounds, spec.floorPositionXZ);
-        exhibits.push_back({Mesh(data), localBounds, Bvh(data), spec.material, transform});
+        Bvh bvh(data);
+        const Transform transform = placedOnFloor(rotated, bvh.bounds(), spec.floorPositionXZ);
+        exhibits.push_back({Mesh(data), std::move(bvh), spec.material, transform});
     }
     return exhibits;
 }
@@ -73,35 +92,15 @@ std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, cons
     for (std::size_t i = 0; i < exhibits.size(); ++i) {
         const glm::mat4 model = exhibits[i].transform.matrix();
         // 월드 AABB 에도 안 맞으면 삼각형까지 볼 필요가 없다.
-        if (!intersect(ray, exhibits[i].localBounds.transformed(model)).has_value()) {
+        if (!raycast(ray, worldBounds(exhibits[i], model)).has_value()) {
             continue;
         }
-        const std::optional<float> distance = raycast(exhibits[i].bvh, toModel(ray, model));
+        const std::optional<float> distance = exhibits[i].bvh.raycast(ray.transformed(glm::inverse(model)));
         if (distance.has_value() && (!nearest.has_value() || *distance < nearest->distance)) {
             nearest = ExhibitHit{i, *distance};
         }
     }
     return nearest;
-}
-
-bool collidesWithOthers(const std::vector<Exhibit>& exhibits, std::size_t index, const Transform& candidate)
-{
-    const Exhibit& moving = exhibits[index];
-    const glm::mat4 movingModel = candidate.matrix();
-    const Aabb movingBounds = moving.localBounds.transformed(movingModel);
-    for (std::size_t i = 0; i < exhibits.size(); ++i) {
-        if (i == index) {
-            continue;
-        }
-        const glm::mat4 otherModel = exhibits[i].transform.matrix();
-        if (!movingBounds.overlaps(exhibits[i].localBounds.transformed(otherModel))) {
-            continue;
-        }
-        if (intersects(moving.bvh, movingModel, exhibits[i].bvh, otherModel)) {
-            return true;
-        }
-    }
-    return false;
 }
 
 MoveResult moveExhibit(std::vector<Exhibit>& exhibits, std::size_t index, const glm::vec3& target)
