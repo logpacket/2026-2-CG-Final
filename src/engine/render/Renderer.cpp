@@ -20,7 +20,7 @@ glm::vec3 srgbToLinear(const glm::vec3& color)
 
 }  // namespace
 
-Renderer::Renderer() : shader_(assetPath("shaders/basic.vert"), assetPath("shaders/basic.frag")) {}
+Renderer::Renderer() : shader_(assetPath("shaders/pbr.vert"), assetPath("shaders/pbr.frag")) {}
 
 void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const glm::ivec2& framebufferSize,
                           const glm::vec3& clearColor)
@@ -46,7 +46,9 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
     shader_.setVec3("uCameraPositionWorld", camera.position);
     shader_.setVec3("uLightDirectionWorld", lighting.directional.direction);
     shader_.setVec3("uLightColor", srgbToLinear(lighting.directional.color) * lighting.directional.intensity);
-    shader_.setVec3("uAmbientColor", srgbToLinear(lighting.ambientColor));
+    shader_.setVec3("uAmbientSkyColor", srgbToLinear(lighting.ambientSkyColor));
+    shader_.setVec3("uAmbientGroundColor", srgbToLinear(lighting.ambientGroundColor));
+    shader_.setFloat("uExposure", lighting.exposure);
 }
 
 void Renderer::draw(const Mesh& mesh, const Material& material, const glm::mat4& model)
