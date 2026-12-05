@@ -12,6 +12,7 @@
 #include "engine/render/Renderer.h"
 #include "engine/scene/OrbitCamera.h"
 #include "exhibition/exhibits/Exhibits.h"
+#include "exhibition/ui/AssemblyPanel.h"
 #include "exhibition/ui/DebugPanel.h"
 
 #include <cstddef>
@@ -52,6 +53,10 @@ private:
     Lighting lighting_;
 
     ui::DebugPanelSettings settings_;
+    ui::AssemblyPanelSettings assemblySettings_;
+
+    bool assemblyPreviewAttached_ = false;
+
     bool showUi_ = true;
     bool f1WasDown_ = false;
 };

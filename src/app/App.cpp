@@ -183,6 +183,44 @@ void App::drawUi()
     if (settings_.vsync != window_.isVSync()) {
         window_.setVSync(settings_.vsync);
     }
+
+    // 조립 패널에 전달할 임시 조립 정보
+    // Issue #17 구현 이후 실제 조립 슬롯 데이터로 교체한다.
+    ui::AssemblyPanelInfo assemblyInfo;
+
+    // 전체 조립 슬롯 개수와 현재 조립된 슬롯 개수
+    assemblyInfo.totalSlots = 4;
+    assemblyInfo.attachedSlots =
+        assemblyPreviewAttached_ ? assemblyInfo.totalSlots : 0;
+
+    // 아직 조립되지 않은 부품 목록을 구성한다.
+    if (!assemblyPreviewAttached_) {
+        assemblyInfo.remainingParts = {
+            "Crankshaft",
+            "Gear",
+            "Piston Assembly",
+            "Spark Plug"
+        };
+    }
+
+    // 조립 정보와 설정값을 전달하여 조립 패널을 그린다.
+    ui::drawAssemblyPanel(assemblyInfo, assemblySettings_);
+
+    // 자동 조립 버튼을 눌렀을 때 임시 조립 상태를 변경한다.
+    if (assemblySettings_.autoAssembleRequested) {
+        assemblyPreviewAttached_ = true;
+        assemblySettings_.explodedAmount = 0.0f;
+
+        // 동일한 요청이 다음 프레임에서 반복되지 않도록 초기화한다.
+        assemblySettings_.autoAssembleRequested = false;
+    }
+
+    // 전체 분해 버튼을 눌렀을 때 임시 조립 상태를 초기화한다.
+    if (assemblySettings_.disassembleAllRequested) {
+        assemblyPreviewAttached_ = false;
+        assemblySettings_.explodedAmount = 0.0f;
+        assemblySettings_.disassembleAllRequested = false;
+    }
 }
 
 Ray App::cursorRay(const InputState& input) const
