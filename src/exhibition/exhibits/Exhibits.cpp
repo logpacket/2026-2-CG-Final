@@ -29,11 +29,19 @@ MeshData loadMeshOrBox(const std::string& objPath)
 std::vector<ExhibitSpec> exhibitSpecs()
 {
     return {
-        {"models/gear.obj", {{0.78f, 0.60f, 0.28f}, 0.4f, 0.35f}, {-6.2f, 0.0f}, 0.0f},
-        {"models/crankshaft.obj", {{0.55f, 0.56f, 0.60f}, 0.4f, 0.30f}, {-2.8f, 0.0f}, 0.0f},
-        {"models/cylinder_block.obj", {{0.42f, 0.47f, 0.55f}, 0.2f, 0.55f}, {1.0f, 0.0f}, 0.0f},
-        {"models/piston_assembly.obj", {{0.75f, 0.76f, 0.78f}, 0.3f, 0.40f}, {4.7f, 0.0f}, 0.0f},
-        {"models/spark_plug.obj", {{0.92f, 0.91f, 0.88f}, 0.0f, 0.30f}, {6.9f, 0.0f}, 0.0f},
+        {"models/gear.obj", {{0.78f, 0.60f, 0.28f}, 0.4f, 0.35f}, {-6.2f, 0.0f}, 0.0f, "gear"},
+        {"models/crankshaft.obj", {{0.55f, 0.56f, 0.60f}, 0.4f, 0.30f}, {-2.8f, 0.0f}, 0.0f, "crankshaft"},
+        {"models/cylinder_block.obj",
+         {{0.42f, 0.47f, 0.55f}, 0.2f, 0.55f},
+         {1.0f, 0.0f},
+         0.0f,
+         "cylinder_block"},
+        {"models/piston_assembly.obj",
+         {{0.75f, 0.76f, 0.78f}, 0.3f, 0.40f},
+         {4.7f, 0.0f},
+         0.0f,
+         "piston_assembly"},
+        {"models/spark_plug.obj", {{0.92f, 0.91f, 0.88f}, 0.0f, 0.30f}, {6.9f, 0.0f}, 0.0f, "spark_plug"},
     };
 }
 
@@ -47,7 +55,7 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
         rotated.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
         const Aabb localBounds = computeBounds(data);
         const Transform transform = placedOnFloor(rotated, localBounds, spec.floorPositionXZ);
-        exhibits.push_back({Mesh(data), localBounds, spec.material, transform});
+        exhibits.push_back({Mesh(data), localBounds, spec.material, transform, spec.id});
     }
     return exhibits;
 }
