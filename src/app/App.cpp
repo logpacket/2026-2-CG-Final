@@ -190,17 +190,11 @@ void App::drawUi()
 
     // 전체 조립 슬롯 개수와 현재 조립된 슬롯 개수
     assemblyInfo.totalSlots = 4;
-    assemblyInfo.attachedSlots =
-        assemblyPreviewAttached_ ? assemblyInfo.totalSlots : 0;
+    assemblyInfo.attachedSlots = assemblyPreviewAttached_ ? assemblyInfo.totalSlots : 0;
 
     // 아직 조립되지 않은 부품 목록을 구성한다.
     if (!assemblyPreviewAttached_) {
-        assemblyInfo.remainingParts = {
-            "Crankshaft",
-            "Gear",
-            "Piston Assembly",
-            "Spark Plug"
-        };
+        assemblyInfo.remainingParts = {"Crankshaft", "Gear", "Piston Assembly", "Spark Plug"};
     }
 
     // 조립 정보와 설정값을 전달하여 조립 패널을 그린다.

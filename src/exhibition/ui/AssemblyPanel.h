@@ -21,9 +21,6 @@ struct AssemblyPanelSettings {
     bool disassembleAllRequested = false;
 };
 
-void drawAssemblyPanel(
-    const AssemblyPanelInfo& info,
-    AssemblyPanelSettings& settings
-);
+void drawAssemblyPanel(const AssemblyPanelInfo& info, AssemblyPanelSettings& settings);
 
 }  // namespace ui
