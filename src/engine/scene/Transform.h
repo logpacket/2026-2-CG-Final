@@ -16,5 +16,7 @@ struct Transform {
     glm::mat4 matrix() const;
 };
 
+Transform composeTransforms(const Transform& parent, const Transform& local);
+
 Transform placedOnFloor(const Transform& transform, const Aabb& localBounds,
                         const glm::vec2& floorPositionXZ);
