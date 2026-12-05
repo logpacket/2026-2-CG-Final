@@ -9,6 +9,7 @@
 #include <glm/common.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/matrix.hpp>
+#include <glm/vec3.hpp>
 
 namespace {
 
@@ -26,10 +27,8 @@ Material floorMaterial()
     return material;
 }
 
-constexpr float kOrbitRadiansPerPixel = 0.005f;
-constexpr float kPanSpeedPerDistance = 0.5f;
-
-constexpr glm::vec3 kHighlightColor{1.0f, 0.85f, 0.4f};
+constexpr glm::vec3 kSelectedColor{1.0f, 0.85f, 0.4f};
+constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};
 constexpr float kHighlightAmount = 0.45f;
 
 float keyAxis(const Window& window, int positiveKey, int negativeKey)
@@ -37,16 +36,9 @@ float keyAxis(const Window& window, int positiveKey, int negativeKey)
     return (window.isKeyDown(positiveKey) ? 1.0f : 0.0f) - (window.isKeyDown(negativeKey) ? 1.0f : 0.0f);
 }
 
-glm::vec3 clampToFloor(const glm::vec3& position)
+Material highlighted(Material material, const glm::vec3& color)
 {
-    constexpr float kHalfSize = kFloorSizeMeters * 0.5f;
-    return {glm::clamp(position.x, -kHalfSize, kHalfSize), position.y,
-            glm::clamp(position.z, -kHalfSize, kHalfSize)};
-}
-
-Material highlighted(Material material)
-{
-    material.baseColor = glm::mix(material.baseColor, kHighlightColor, kHighlightAmount);
+    material.baseColor = glm::mix(material.baseColor, color, kHighlightAmount);
     return material;
 }
 
@@ -54,7 +46,8 @@ Material highlighted(Material material)
 
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
-      floor_(makePlane(kFloorSizeMeters)), exhibits_(loadExhibits(exhibitSpecs()))
+      floor_(makePlane(kFloorSizeMeters)), exhibits_(exhibitSpecs()),
+      partInteraction_(kFloorSizeMeters * 0.5f)
 {
     settings_.vsync = window_.isVSync();
 }
@@ -83,9 +76,9 @@ void App::run()
 void App::update()
 {
     handleKeys();
-    const InputState& input = window_.input();
-    updateCamera(input);
-    updateDrag(input);
+    const InputState input = sceneInput();
+    cameraController_.update(input, panAxes(), timer_.deltaSeconds());
+    partInteraction_.update(input, cursorRay(input), exhibits_, settings_.collisionEnabled);
 }
 
 void App::handleKeys()
@@ -103,67 +96,14 @@ void App::handleKeys()
     f1WasDown_ = f1Down;
 }
 
-void App::updateCamera(const InputState& input)
-{
-    if (!imgui_.wantsKeyboard()) {
-        const float panMeters = kPanSpeedPerDistance * orbitCamera_.distanceMeters() * timer_.deltaSeconds();
-        const glm::vec2 panAxes(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A),
-                                keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
-        orbitCamera_.pan(panAxes, panMeters);
-    }
-    if (input.rightButton.pressed && !imgui_.wantsMouse()) {
-        orbiting_ = true;
-    }
-    if (!input.rightButton.down) {
-        orbiting_ = false;
-    }
-    if (orbiting_) {
-        orbitCamera_.orbit(-input.cursorDeltaWindow.x * kOrbitRadiansPerPixel,
-                           input.cursorDeltaWindow.y * kOrbitRadiansPerPixel);
-    }
-    if (!imgui_.wantsMouse()) {
-        orbitCamera_.zoom(input.scrollSteps);
-    }
-}
-
-void App::updateDrag(const InputState& input)
-{
-    if (input.leftButton.pressed && !imgui_.wantsMouse()) {
-        grabUnderCursor(input);
-    }
-    if (input.leftButton.released) {
-        dragger_.release();
-    }
-    if (!dragger_.isGrabbing() || !selected_.has_value()) {
-        return;
-    }
-    const std::optional<glm::vec3> target = dragger_.dragTo(cursorRay(input));
-    if (target.has_value()) {
-        exhibits_[*selected_].transform.position = clampToFloor(*target);
-    }
-}
-
-void App::grabUnderCursor(const InputState& input)
-{
-    const Ray ray = cursorRay(input);
-    const std::optional<ExhibitHit> hit = pickExhibit(exhibits_, ray);
-    if (!hit.has_value()) {
-        selected_.reset();
-        dragger_.release();
-        return;
-    }
-    selected_ = hit->index;
-    dragger_.grab(ray.at(hit->distance), exhibits_[hit->index].transform.position);
-}
-
 void App::render()
 {
-    renderer_.beginFrame(orbitCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
+    renderer_.beginFrame(cameraController_.camera(), lighting_, window_.framebufferSize(),
+                         settings_.clearColor);
     renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
-        const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
-        renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
+        renderer_.draw(exhibit.mesh, displayMaterial(i), exhibit.transform.matrix());
     }
     renderer_.endFrame();
     VE_GL_CHECK();
@@ -185,10 +125,33 @@ void App::drawUi()
     }
 }
 
+InputState App::sceneInput() const
+{
+    const InputState& input = window_.input();
+    return imgui_.wantsMouse() ? withoutNewMouseInput(input) : input;
+}
+
+glm::vec2 App::panAxes() const
+{
+    if (imgui_.wantsKeyboard()) {
+        return glm::vec2(0.0f);
+    }
+    return {keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S)};
+}
+
 Ray App::cursorRay(const InputState& input) const
 {
     const glm::mat4 viewProjection =
-        orbitCamera_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
+        cameraController_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
     const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
+}
+
+Material App::displayMaterial(std::size_t index) const
+{
+    const Material& material = exhibits_[index].material;
+    if (partInteraction_.selected() != index) {
+        return material;
+    }
+    return highlighted(material, partInteraction_.isBlocked() ? kBlockedColor : kSelectedColor);
 }

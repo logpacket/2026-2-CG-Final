@@ -15,12 +15,13 @@ struct Ray {
     glm::vec3 direction{0.0f, 0.0f, -1.0f};
 
     glm::vec3 at(float t) const { return origin + direction * t; }
+    Ray transformed(const glm::mat4& matrix) const;
 };
 
 glm::vec2 windowToNdc(const glm::vec2& pointWindow, const glm::vec2& windowSize);
 
 Ray rayThroughNdc(const glm::vec2& ndc, const glm::mat4& inverseViewProjection);
 
-std::optional<float> intersect(const Ray& ray, const Aabb& box);
+std::optional<float> raycast(const Ray& ray, const Aabb& box);
 
-std::optional<float> intersectHorizontalPlane(const Ray& ray, float y);
+std::optional<float> raycastHorizontalPlane(const Ray& ray, float y);

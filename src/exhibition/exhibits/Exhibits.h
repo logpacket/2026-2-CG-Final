@@ -1,16 +1,10 @@
-// 전시할 부품 목록과, 목록을 읽어 그릴 수 있는 상태로 만드는 함수.
+// 전시할 부품 목록: 어떤 OBJ 를 어떤 재질로 바닥 어디에 놓을지. 불러와서 움직이는 일은 ExhibitSet 이 한다.
 #pragma once
 
-#include "core/math/Aabb.h"
-#include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
-#include "engine/gfx/Mesh.h"
-#include "engine/scene/Transform.h"
 
 #include <glm/vec2.hpp>
 
-#include <cstddef>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,20 +15,4 @@ struct ExhibitSpec {
     float yawRadians = 0.0f;
 };
 
-struct Exhibit {
-    Mesh mesh;
-    Aabb localBounds;
-    Material material;
-    Transform transform;
-};
-
 std::vector<ExhibitSpec> exhibitSpecs();
-
-std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs);
-
-struct ExhibitHit {
-    std::size_t index = 0;
-    float distance = 0.0f;
-};
-
-std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray);
