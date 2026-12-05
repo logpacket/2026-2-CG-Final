@@ -59,7 +59,6 @@ void Renderer::draw(const Mesh& mesh, const Material& material, const glm::mat4&
     shader_.setVec3("uBaseColor", srgbToLinear(material.baseColor));
     shader_.setFloat("uMetallic", material.metallic);
     shader_.setFloat("uRoughness", material.roughness);
-    shader_.setFloat("uRoughnessVariation", material.roughnessVariation);
     mesh.draw();
 }
 

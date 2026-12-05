@@ -19,5 +19,5 @@ struct Lighting {
     glm::vec3 ambientSkyColor{0.80f, 0.82f, 0.86f};
     glm::vec3 ambientGroundColor{0.45f, 0.43f, 0.40f};
     // 톤 매핑 전에 곱하는 노출. 2 배면 한 스톱 밝다.
-    float exposure = 1.6f;
+    float exposure = 1.35f;
 };

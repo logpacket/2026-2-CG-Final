@@ -3,13 +3,11 @@
 // PBR(metallic-roughness) 셰이딩.
 //   직접광  : Cook-Torrance BRDF = D(GGX) · F(Schlick) · G(Smith) / (4 (N·V)(N·L)) + 램버트 확산
 //   앰비언트: 반구(하늘·바닥) 조명. 확산은 노멀 방향, 반사는 반사 방향의 색을 쓴다
-//   표면    : 물체 공간 3D 노이즈(볼류메트릭 텍스처)로 roughness 와 밝기를 흔든다
 //   출력    : 노출 → ACES 톤 매핑 → 감마 2.2
 // 입력 색(uBaseColor, 조명 색)은 모두 선형 공간이다. sRGB → 선형 변환은 렌더러가 한다.
 
 in vec3 vPositionWorld;
 in vec3 vNormalWorld;
-in vec3 vPositionObject;
 
 uniform vec3 uCameraPositionWorld;
 uniform vec3 uLightDirectionWorld;  // 빛이 나아가는 방향
@@ -21,7 +19,6 @@ uniform float uExposure;
 uniform vec3 uBaseColor;
 uniform float uMetallic;
 uniform float uRoughness;
-uniform float uRoughnessVariation;
 
 out vec4 outColor;
 
@@ -30,47 +27,7 @@ const float kGamma = 2.2;
 const float kMinRoughness = 0.045;  // 0 이면 하이라이트가 한 점으로 줄어 깜빡인다
 const float kMinDot = 1e-4;         // 0 으로 나누기 방지
 const vec3 kDielectricF0 = vec3(0.04);  // 비금속은 정면에서 약 4% 만 반사한다
-const float kNoiseFrequency = 6.0;      // 물체 공간 1 단위에 들어가는 노이즈 무늬 수
-const int kNoiseOctaves = 4;
-const float kAlbedoVariation = 0.5;     // 노이즈가 밝기를 흔드는 비율 (roughness 흔들림 대비)
 const float kSharpestHorizon = 0.03;    // 매끈한 금속에 비치는 지평선의 번짐 폭
-
-// ---------------------------------------------------------------- 절차적 노이즈 (볼류메트릭 텍스처)
-
-float hash(vec3 p)
-{
-    p = fract(p * 0.3183099 + 0.1);
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-
-// 격자점마다 난수를 두고 사이를 부드럽게 보간한 값 노이즈. 0 ~ 1
-float valueNoise(vec3 p)
-{
-    vec3 cell = floor(p);
-    vec3 f = fract(p);
-    vec3 w = f * f * (3.0 - 2.0 * f);
-    float x00 = mix(hash(cell + vec3(0.0, 0.0, 0.0)), hash(cell + vec3(1.0, 0.0, 0.0)), w.x);
-    float x10 = mix(hash(cell + vec3(0.0, 1.0, 0.0)), hash(cell + vec3(1.0, 1.0, 0.0)), w.x);
-    float x01 = mix(hash(cell + vec3(0.0, 0.0, 1.0)), hash(cell + vec3(1.0, 0.0, 1.0)), w.x);
-    float x11 = mix(hash(cell + vec3(0.0, 1.0, 1.0)), hash(cell + vec3(1.0, 1.0, 1.0)), w.x);
-    return mix(mix(x00, x10, w.y), mix(x01, x11, w.y), w.z);
-}
-
-// 주파수를 두 배씩 올린 노이즈를 겹친 것(fBm). -1 ~ 1, 대부분 ±0.5 안
-float fractalNoise(vec3 p)
-{
-    float sum = 0.0;
-    float amplitude = 0.5;
-    float total = 0.0;
-    for (int i = 0; i < kNoiseOctaves; ++i) {
-        sum += amplitude * valueNoise(p);
-        total += amplitude;
-        p *= 2.0;
-        amplitude *= 0.5;
-    }
-    return sum / total * 2.0 - 1.0;
-}
 
 // ---------------------------------------------------------------- BRDF
 
@@ -165,10 +122,8 @@ void main()
     vec3 v = normalize(uCameraPositionWorld - vPositionWorld);
     float nDotV = max(dot(n, v), kMinDot);
 
-    // 거친 얼룩일수록 조금 어둡게 해서 주물 표면처럼 보이게 한다.
-    float variation = uRoughnessVariation * fractalNoise(vPositionObject * kNoiseFrequency);
-    float roughness = clamp(uRoughness + variation, kMinRoughness, 1.0);
-    vec3 albedo = uBaseColor * clamp(1.0 - kAlbedoVariation * variation, 0.0, 1.0);
+    float roughness = clamp(uRoughness, kMinRoughness, 1.0);
+    vec3 albedo = uBaseColor;
 
     vec3 f0 = mix(kDielectricF0, albedo, uMetallic);
 
