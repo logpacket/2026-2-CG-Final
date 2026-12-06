@@ -25,6 +25,8 @@ constexpr float kRestingGapMeters = 0.01f;
 constexpr float kMaxStepMeters = 0.25f;
 // 주의: 한 프레임의 검사 횟수를 묶어 두므로, 멀리 끌면 남은 거리는 다음 프레임에 마저 간다.
 constexpr int kMaxStepsPerMove = 32;
+constexpr float kWakeMarginMeters = 0.05f;
+constexpr PhysicsSettings kPhysics{};
 
 MeshData loadMeshOrBox(const std::string& objPath)
 {
@@ -45,6 +47,28 @@ Transform placementOf(const ExhibitSpec& spec, const Aabb& localBounds, float fl
     return placed;
 }
 
+Aabb grown(Aabb box, float margin)
+{
+    box.expand(box.min - glm::vec3(margin));
+    box.expand(box.max + glm::vec3(margin));
+    return box;
+}
+
+glm::vec3 horizontal(const glm::vec3& vector)
+{
+    return {vector.x, 0.0f, vector.z};
+}
+
+float massOf(const ExhibitSpec& spec, const Bvh& bvh, const Transform& transform)
+{
+    if (spec.massKg > 0.0f) {
+        return spec.massKg;
+    }
+    const glm::vec3 realScale = transform.scale * kRealMetersPerModelMeter;
+    return spec.material.densityKgPerCubicMeter * bvh.volume() *
+           std::abs(realScale.x * realScale.y * realScale.z);
+}
+
 }  // namespace
 
 ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightMeters,
@@ -54,12 +78,15 @@ ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightM
     meshes_.reserve(specs.size());
     bvhs_.reserve(specs.size());
     objects_.reserve(specs.size());
+    motions_.resize(specs.size());
+    massesKg_.reserve(specs.size());
     for (const ExhibitSpec& spec : specs) {
         const MeshData data = loadMeshOrBox(spec.objPath);
         const Bvh& bvh = bvhs_.emplace_back(data);
         const Mesh& mesh = meshes_.emplace_back(data);
         objects_.push_back(
             {&mesh, &bvh, bvh.bounds(), spec.material, placementOf(spec, bvh.bounds(), floorHeightMeters)});
+        massesKg_.push_back(massOf(spec, bvh, objects_.back().transform));
     }
 }
 
@@ -94,26 +121,60 @@ MoveOutcome ExhibitSet::moveTo(std::size_t index, const glm::vec3& target, bool 
     const glm::vec3 step = distance > kMaxStepMeters * static_cast<float>(kMaxStepsPerMove)
                                ? offset * (kMaxStepMeters / distance)
                                : offset / static_cast<float>(stepCount);
-    const auto collides = [this, index](const glm::vec3& position) { return collidesAt(index, position); };
+    const glm::vec3 pushVelocity = lastDeltaSeconds_ > 0.0f
+                                       ? horizontal(step) * static_cast<float>(stepCount) / lastDeltaSeconds_
+                                       : glm::vec3(0.0f);
+    const auto collides = [this, index](const glm::vec3& position) {
+        return collidesAt(index, position, std::nullopt);
+    };
+    const Aabb before = worldBounds(objects_[index]);
     MoveOutcome outcome = MoveOutcome::Reached;
     for (int i = 1; i <= stepCount; ++i) {
-        const MoveResult result =
-            resolveMove(transform.position, start + step * static_cast<float>(i), collides);
+        const glm::vec3 next = start + step * static_cast<float>(i);
+        pushAside(index, next, pushVelocity);
+        const MoveResult result = resolveMove(transform.position, next, collides);
         transform.position = result.position;
         outcome = result.outcome;
         if (outcome == MoveOutcome::Slid || outcome == MoveOutcome::Stuck) {
             break;
         }
     }
+    if (transform.position != start) {
+        wakePartsTouching(before, index);
+    }
     return outcome;
 }
 
-bool ExhibitSet::collidesAt(std::size_t index, const glm::vec3& position) const
+void ExhibitSet::drop(std::size_t index)
+{
+    motions_[index] = Motion{glm::vec3(0.0f), true};
+}
+
+void ExhibitSet::simulate(float deltaSeconds, std::optional<std::size_t> held)
+{
+    lastDeltaSeconds_ = deltaSeconds;
+    for (std::size_t i = 0; i < objects_.size(); ++i) {
+        if (held == i || !followsPhysics(i) || !motions_[i].isAwake) {
+            continue;
+        }
+        glm::vec3& position = objects_[i].transform.position;
+        const glm::vec3 previous = position;
+        const Aabb before = worldBounds(objects_[i]);
+        stepMotion(position, motions_[i], deltaSeconds, kPhysics,
+                   [this, i](const glm::vec3& candidate) { return collidesAt(i, candidate, std::nullopt); });
+        if (position != previous) {
+            wakePartsTouching(before, i);
+        }
+    }
+}
+
+bool ExhibitSet::collidesAt(std::size_t index, const glm::vec3& position,
+                            std::optional<std::size_t> ignored) const
 {
     SceneObject candidate = objects_[index];
     candidate.transform.position = position;
     for (std::size_t i = 0; i < objects_.size(); ++i) {
-        if (i != index && overlaps(candidate, objects_[i])) {
+        if (ignored != i && canCollide(index, i) && overlaps(candidate, objects_[i])) {
             return true;
         }
     }
@@ -123,4 +184,51 @@ bool ExhibitSet::collidesAt(std::size_t index, const glm::vec3& position) const
         }
     }
     return false;
+}
+
+void ExhibitSet::pushAside(std::size_t pusher, const glm::vec3& pusherTarget, const glm::vec3& pusherVelocity)
+{
+    const SceneObject& current = objects_[pusher];
+    SceneObject candidate = current;
+    candidate.transform.position = pusherTarget;
+    const glm::vec3 offset = pusherTarget - current.transform.position;
+    for (std::size_t i = 0; i < objects_.size(); ++i) {
+        // TODO(#17): 조립된 부품을 밀면 조립체 전체를 함께 민다.
+        if (!canCollide(pusher, i) || !followsPhysics(i) || !overlaps(candidate, objects_[i]) ||
+            overlaps(current, objects_[i])) {
+            continue;
+        }
+        const std::optional<glm::vec3> velocity =
+            pushedVelocity(massesKg_[pusher], massesKg_[i], pusherVelocity, kPhysics);
+        const glm::vec3 pushed = objects_[i].transform.position + offset;
+        if (!velocity.has_value() || collidesAt(i, pushed, pusher)) {
+            continue;
+        }
+        const Aabb before = worldBounds(objects_[i]);
+        objects_[i].transform.position = pushed;
+        motions_[i] = Motion{glm::vec3(velocity->x, motions_[i].velocity.y, velocity->z), true};
+        wakePartsTouching(before, i);
+    }
+}
+
+void ExhibitSet::wakePartsTouching(const Aabb& area, std::size_t except)
+{
+    const Aabb nearby = grown(area, kWakeMarginMeters);
+    for (std::size_t i = 0; i < objects_.size(); ++i) {
+        if (i != except && worldBounds(objects_[i]).overlaps(nearby)) {
+            motions_[i].isAwake = true;
+        }
+    }
+}
+
+bool ExhibitSet::canCollide(std::size_t first, std::size_t second) const
+{
+    // TODO(#17): 같은 조립체의 부품끼리, 끼우는 중인 부품과 그 부모는 겹쳐도 된다.
+    return first != second;
+}
+
+bool ExhibitSet::followsPhysics(std::size_t /*index*/) const
+{
+    // TODO(#17): 조립된 부품은 부모를 따라 움직이므로 따로 떨어지거나 밀리지 않는다. 조립체는 맨 아래 부품이 대표한다.
+    return true;
 }

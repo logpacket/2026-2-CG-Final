@@ -11,6 +11,9 @@ void PartInteraction::update(const InputState& input, const Ray& cursorRay, Exhi
         grabUnderCursor(cursorRay, exhibits);
     }
     if (input.leftButton.released) {
+        if (const std::optional<std::size_t> part = held(); part.has_value()) {
+            exhibits.drop(*part);
+        }
         dragger_.release();
         isBlocked_ = false;
     }

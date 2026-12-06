@@ -1,4 +1,4 @@
-// 표면의 재질: PBR 의 metallic-roughness 방식.
+// 재질: 겉모습(PBR 의 metallic-roughness 방식)과 질량을 정하는 밀도.
 #pragma once
 
 #include <glm/vec3.hpp>
@@ -18,4 +18,6 @@ struct Material {
     const Texture* baseColorMap = nullptr;
     float baseColorMapStrength = 1.0f;  // 0 = baseColor 만, 1 = 텍스처 색만. 그 사이는 둘을 섞는다
     float baseColorMapMeters = 4.0f;    // 텍스처 한 장이 물체 위에서 덮는 길이(m). 작을수록 무늬가 촘촘하다
+
+    float densityKgPerCubicMeter = 1000.0f;
 };

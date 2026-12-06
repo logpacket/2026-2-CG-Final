@@ -91,7 +91,7 @@ ctest --preset <preset>
 graph TD
     app["app<br/>실행 파일 VirtualExhibition<br/>App(메인 루프), main"]
     exhibition["exhibition<br/>room/ · exhibits/ · ui/"]
-    engine["engine<br/>platform/ · gfx/ · scene/ · render/ · interaction/"]
+    engine["engine<br/>platform/ · gfx/ · scene/ · render/ · interaction/ · physics/"]
     core["core<br/>GL 없는 기반 코드 · math/ · geometry/"]
     tests["tests<br/>unit_tests"]
 
@@ -111,7 +111,7 @@ graph TD
 |---|---|---|
 | `app` (`VirtualExhibition`) | 모든 모듈을 조립하는 메인 루프 | [코어] |
 | `exhibition` (`ve_exhibition`) | 전시관 내용 | `room/` 방·전시대·조명 [A], `exhibits/` 전시물·데이터 로더 [B], `ui/` ImGui 패널 [B] |
-| `engine` (`ve_engine`) | 화면에 그리고 조작하는 공통 기능 | `platform/` 창·입력·ImGui 초기화, `gfx/` OpenGL 래퍼, `scene/` Transform·Entity·Camera, `interaction/` 피킹·조립 규칙 [코어], `render/` 렌더러·PBR [코어]·그림자 [A] |
+| `engine` (`ve_engine`) | 화면에 그리고 조작하는 공통 기능 | `platform/` 창·입력·ImGui 초기화, `gfx/` OpenGL 래퍼, `scene/` Transform·Entity·Camera, `interaction/` 피킹·조립 규칙 [코어], `physics/` 중력·튕김·밀림, `render/` 렌더러·PBR [코어]·그림자 [A] |
 | `core` (`ve_core`) | GL·GLFW 없는 기반 코드 (수학, FrameTimer, 입력 상태, 에셋 경로) | `math/` Aabb, `geometry/` MeshData·기본 도형·OBJ 로더 [코어] |
 
 - 상위 모듈은 하위 모듈만 쓴다.
