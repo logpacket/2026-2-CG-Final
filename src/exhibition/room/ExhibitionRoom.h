@@ -2,18 +2,19 @@
 // 그 둘레를 원형으로 두른 부품 받침대(partsStand) 11개.
 #pragma once
 
-#include "engine/gfx/Material.h"
+#include "core/geometry/MeshData.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/gfx/Texture.h"
 #include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
+#include "engine/scene/SceneObject.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <cstddef>
 #include <optional>
-#include <string>
+#include <vector>
 
 constexpr std::size_t kPartsStandCount = 11;
 // 부품 받침대들이 놓이는 원의 반지름. 가운데 엔진 받침대(반지름 약 6 m)와 받침대 위 부품(길이 최대 약 6 m)이
@@ -39,35 +40,31 @@ class ExhibitionRoom {
 public:
     ExhibitionRoom();
 
+    // 물체들이 자기 멤버(Mesh, 나무 텍스처)를 포인터로 가리키므로 복사·이동하지 않는다.
+    ExhibitionRoom(const ExhibitionRoom&) = delete;
+    ExhibitionRoom& operator=(const ExhibitionRoom&) = delete;
+
     void draw(Renderer& renderer) const;
 
     // 부품 받침대 윗면의 높이(바닥 기준). 부품은 이 높이 위에 놓는다.
-    float partsStandTopMeters() const { return partsStand_.heightMeters; }
+    float partsStandTopMeters() const;
 
     // 실내 전시관 조명. 받침대마다 위에서 비추는 스포트라이트, 천장 조명(아래로 넓게 퍼지는 스포트라이트),
     // 약하게 줄인 방향광·앰비언트로 이루어진다. 광원 높이는 전시관 모델 높이에서 정하므로 모델이 바뀌어도 따라간다.
     Lighting lighting() const;
 
 private:
-    // 모델 하나와, 그 모델을 바닥 위 (x, z) 에 세우기 위한 값
-    struct Piece {
-        Mesh mesh;
-        glm::vec3 originOffset{0.0f};  // 모델의 바닥 중앙을 원점으로 옮기는 이동량
-        float heightMeters = 0.0f;
-    };
+    // 모델 데이터는 바닥판 높이를 찾는 데도 쓰므로 한 번만 읽어 넘긴다.
+    ExhibitionRoom(const MeshData& stageData, const MeshData& engineStandData, const MeshData& partsStandData);
 
-    // 모델의 어느 높이를 바닥(y = 0)에 맞출지
-    enum class Base {
-        LowestPoint,   // 가장 낮은 점 (받침대)
-        FloorSurface,  // 바닥판 윗면 (전시관)
-    };
-
-    static Piece loadPiece(const std::string& objPath, Base base);
-    static void drawPiece(Renderer& renderer, const Piece& piece, const Material& material,
-                          const glm::vec2& floorPositionXZ, float yawRadians);
-
-    Piece stage_;
-    Piece engineStand_;
-    Piece partsStand_;
+    // 모양(Mesh)은 여기서 갖고, 아래 물체들은 빌려 쓴다. 부품 받침대 11개는 partsStandMesh_ 하나를 같이 쓴다.
+    // 주의: 멤버는 선언 순서대로 만들어지므로 Mesh·텍스처를 물체보다 위에 둔다.
+    Mesh stageMesh_;
+    Mesh engineStandMesh_;
+    Mesh partsStandMesh_;
     std::optional<Texture> woodTexture_;  // 받침대 나뭇결. 파일을 못 읽으면 비어 있고 색만으로 그린다
+
+    SceneObject stage_;
+    SceneObject engineStand_;
+    std::vector<SceneObject> partsStands_;  // kPartsStandCount 개, partsStandPositionXZ(i) 순서
 };

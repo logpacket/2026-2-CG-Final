@@ -6,10 +6,11 @@
 #include "core/geometry/Primitives.h"
 #include "core/math/Aabb.h"
 #include "engine/gfx/Material.h"
+#include "engine/scene/Transform.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
-#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <cassert>
 #include <cmath>
@@ -153,6 +154,26 @@ LocalLight ceilingLight(const glm::vec2& positionXZ, float heightMeters)
     return light;
 }
 
+// 모델을 바닥 위 (x, z) 에 y축으로 yawRadians 만큼 돌려 세운다. 가장 낮은 점이 y = 0 에 온다.
+SceneObject placedObject(const Mesh& mesh, const Aabb& localBounds, const Material& material,
+                         const glm::vec2& floorPositionXZ, float yawRadians)
+{
+    Transform rotated;
+    rotated.rotation = glm::angleAxis(yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
+    return {&mesh, localBounds, material, placedOnFloor(rotated, localBounds, floorPositionXZ)};
+}
+
+// 물체 윗면의 높이 (월드 공간)
+float topMeters(const SceneObject& object)
+{
+    return object.localBounds.transformed(object.transform.matrix()).max.y;
+}
+
+void drawObject(Renderer& renderer, const SceneObject& object)
+{
+    renderer.draw(*object.mesh, object.material, object.transform.matrix());
+}
+
 }  // namespace
 
 glm::vec2 partsStandPositionXZ(std::size_t index)
@@ -179,11 +200,41 @@ glm::vec3 clampToRoomFloor(const glm::vec3& position)
 }
 
 ExhibitionRoom::ExhibitionRoom()
-    : stage_(loadPiece("models/exhibitionStage.obj", Base::FloorSurface)),
-      engineStand_(loadPiece("models/engineStand.obj", Base::LowestPoint)),
-      partsStand_(loadPiece("models/partsStand.obj", Base::LowestPoint)),
-      woodTexture_(loadTextureOrNone(kWoodTexturePath))
+    : ExhibitionRoom(loadMeshOrBox("models/exhibitionStage.obj"), loadMeshOrBox("models/engineStand.obj"),
+                     loadMeshOrBox("models/partsStand.obj"))
 {}
+
+ExhibitionRoom::ExhibitionRoom(const MeshData& stageData, const MeshData& engineStandData,
+                               const MeshData& partsStandData)
+    : stageMesh_(stageData), engineStandMesh_(engineStandData), partsStandMesh_(partsStandData),
+      woodTexture_(loadTextureOrNone(kWoodTexturePath))
+{
+    const Texture* wood = woodTexture_ ? &*woodTexture_ : nullptr;
+    const Material engineStandMaterial{kWoodTint, 0.0f, kWoodRoughness, wood, kWoodTextureStrength,
+                                       kEngineStandWoodMeters};
+    const Material partsStandMaterial{kWoodTint, 0.0f, kWoodRoughness, wood, kWoodTextureStrength,
+                                      kPartsStandWoodMeters};
+
+    // 전시관: 가장 낮은 점을 바닥에 세운 뒤, 바닥판 두께만큼 내려 바닥판 윗면을 y = 0 에 맞춘다.
+    const Aabb stageBounds = computeBounds(stageData);
+    stage_ = placedObject(stageMesh_, stageBounds, kStageMaterial, glm::vec2(0.0f), 0.0f);
+    stage_.transform.position.y -= floorSurfaceHeight(stageData, stageBounds) - stageBounds.min.y;
+
+    engineStand_ =
+        placedObject(engineStandMesh_, computeBounds(engineStandData), engineStandMaterial, glm::vec2(0.0f), 0.0f);
+
+    const Aabb partsStandBounds = computeBounds(partsStandData);
+    partsStands_.reserve(kPartsStandCount);
+    for (std::size_t i = 0; i < kPartsStandCount; ++i) {
+        partsStands_.push_back(placedObject(partsStandMesh_, partsStandBounds, partsStandMaterial,
+                                            partsStandPositionXZ(i), partsStandYawRadians(i)));
+    }
+}
+
+float ExhibitionRoom::partsStandTopMeters() const
+{
+    return topMeters(partsStands_.front());
+}
 
 Lighting ExhibitionRoom::lighting() const
 {
@@ -192,17 +243,17 @@ Lighting ExhibitionRoom::lighting() const
     lighting.ambientSkyColor = kIndoorAmbientSkyColor;
     lighting.ambientGroundColor = kIndoorAmbientGroundColor;
 
-    const float lightHeight = stage_.heightMeters - kLightBelowStageTopMeters;
+    const float lightHeight = topMeters(stage_) - kLightBelowStageTopMeters;
     std::vector<LocalLight>& lights = lighting.localLights;
 
     for (std::size_t i = 0; i < kPartsStandCount; ++i) {
         const glm::vec2 standXZ = partsStandPositionXZ(i);
-        const glm::vec3 target(standXZ.x, partsStand_.heightMeters + kPartsSpotAimAboveStandMeters, standXZ.y);
+        const glm::vec3 target(standXZ.x, partsStandTopMeters() + kPartsSpotAimAboveStandMeters, standXZ.y);
         lights.push_back(aimedSpotLight(glm::vec3(standXZ.x, lightHeight, standXZ.y), target, kSpotBrightness,
                                         kPartsSpotRadiusMeters));
     }
     lights.push_back(aimedSpotLight(glm::vec3(0.0f, lightHeight, 0.0f),
-                                    glm::vec3(0.0f, engineStand_.heightMeters + kEngineSpotAimAboveStandMeters, 0.0f),
+                                    glm::vec3(0.0f, topMeters(engineStand_) + kEngineSpotAimAboveStandMeters, 0.0f),
                                     kSpotBrightness, kEngineSpotRadiusMeters));
 
     lights.push_back(ceilingLight(glm::vec2(0.0f), lightHeight));
@@ -217,34 +268,9 @@ Lighting ExhibitionRoom::lighting() const
 
 void ExhibitionRoom::draw(Renderer& renderer) const
 {
-    const Texture* wood = woodTexture_ ? &*woodTexture_ : nullptr;
-    const Material engineStandMaterial{kWoodTint, 0.0f, kWoodRoughness, wood, kWoodTextureStrength,
-                                       kEngineStandWoodMeters};
-    const Material partsStandMaterial{kWoodTint, 0.0f, kWoodRoughness, wood, kWoodTextureStrength,
-                                      kPartsStandWoodMeters};
-
-    drawPiece(renderer, stage_, kStageMaterial, glm::vec2(0.0f), 0.0f);
-    drawPiece(renderer, engineStand_, engineStandMaterial, glm::vec2(0.0f), 0.0f);
-    for (std::size_t i = 0; i < kPartsStandCount; ++i) {
-        drawPiece(renderer, partsStand_, partsStandMaterial, partsStandPositionXZ(i), partsStandYawRadians(i));
+    drawObject(renderer, stage_);
+    drawObject(renderer, engineStand_);
+    for (const SceneObject& partsStand : partsStands_) {
+        drawObject(renderer, partsStand);
     }
-}
-
-ExhibitionRoom::Piece ExhibitionRoom::loadPiece(const std::string& objPath, Base base)
-{
-    const MeshData data = loadMeshOrBox(objPath);
-    const Aabb bounds = computeBounds(data);
-    const glm::vec3 center = bounds.center();
-    const float baseY = base == Base::FloorSurface ? floorSurfaceHeight(data, bounds) : bounds.min.y;
-    return {Mesh(data), glm::vec3(-center.x, -baseY, -center.z), bounds.max.y - baseY};
-}
-
-// 모델 행렬 = 바닥 위치로 이동 · y축 회전 · 모델의 바닥 중앙을 원점으로 옮기기 (오른쪽부터 적용)
-void ExhibitionRoom::drawPiece(Renderer& renderer, const Piece& piece, const Material& material,
-                               const glm::vec2& floorPositionXZ, float yawRadians)
-{
-    const glm::mat4 placed =
-        glm::translate(glm::mat4(1.0f), glm::vec3(floorPositionXZ.x, 0.0f, floorPositionXZ.y));
-    const glm::mat4 rotated = glm::rotate(placed, yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
-    renderer.draw(piece.mesh, material, glm::translate(rotated, piece.originOffset));
 }
