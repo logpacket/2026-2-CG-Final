@@ -18,40 +18,45 @@ InputState rightDrag(const ButtonState& previous, bool isDown, float dx)
 
 }  // namespace
 
-TEST_CASE(rightDragStartedInSceneOrbitsUntilReleased)
+TEST_CASE(rightDragStartedInSceneTurnsUntilReleased)
 {
     CameraController controller;
-    const float startYaw = controller.orbit().yawRadians();
+    const float startYaw = controller.firstPerson().yawRadians();
 
     const InputState press = rightDrag(ButtonState{}, true, 10.0f);
-    controller.update(press, glm::vec2(0.0f), 0.0f);
-    const float afterPress = controller.orbit().yawRadians();
+    controller.update(press, glm::vec2(0.0f), false, 0.0f);
+    const float afterPress = controller.firstPerson().yawRadians();
     CHECK(std::abs(afterPress - startYaw) > kEpsilon);
 
     const InputState hold = rightDrag(press.rightButton, true, 10.0f);
-    controller.update(hold, glm::vec2(0.0f), 0.0f);
-    const float afterHold = controller.orbit().yawRadians();
+    controller.update(hold, glm::vec2(0.0f), false, 0.0f);
+    const float afterHold = controller.firstPerson().yawRadians();
     CHECK(std::abs(afterHold - afterPress) > kEpsilon);
 
-    controller.update(rightDrag(hold.rightButton, false, 10.0f), glm::vec2(0.0f), 0.0f);
-    CHECK_NEAR(controller.orbit().yawRadians(), afterHold, kEpsilon);
+    controller.update(rightDrag(hold.rightButton, false, 10.0f), glm::vec2(0.0f), false, 0.0f);
+    CHECK_NEAR(controller.firstPerson().yawRadians(), afterHold, kEpsilon);
 }
 
-TEST_CASE(rightDragStartedOverUiDoesNotOrbit)
+TEST_CASE(rightDragStartedOverUiDoesNotTurn)
 {
     CameraController controller;
-    const float startYaw = controller.orbit().yawRadians();
+    const float startYaw = controller.firstPerson().yawRadians();
     const InputState press = withoutNewMouseInput(rightDrag(ButtonState{}, true, 10.0f));
-    controller.update(press, glm::vec2(0.0f), 0.0f);
-    controller.update(rightDrag(press.rightButton, true, 10.0f), glm::vec2(0.0f), 0.0f);
-    CHECK_NEAR(controller.orbit().yawRadians(), startYaw, kEpsilon);
+    controller.update(press, glm::vec2(0.0f), false, 0.0f);
+    controller.update(rightDrag(press.rightButton, true, 10.0f), glm::vec2(0.0f), false, 0.0f);
+    CHECK_NEAR(controller.firstPerson().yawRadians(), startYaw, kEpsilon);
 }
 
-TEST_CASE(panSpeedGrowsWithCameraDistance)
+TEST_CASE(runningWalksThreeTimesFarther)
 {
-    CameraController controller;
-    const glm::vec3 start = controller.orbit().target();
-    const float distance = controller.orbit().distanceMeters();
-    controller.update(InputState{}, glm::vec2(1.0f, 0.0f), 1.0f);
-    CHECK_VEC3_NEAR(controller.orbit().target(), start + glm::vec3(0.5f * distance, 0.0f, 0.0f), kEpsilon);
+    CameraController walking;
+    CameraController running;
+    const glm::vec3 start = walking.firstPerson().position();
+    walking.update(InputState{}, glm::vec2(0.0f, 1.0f), false, 1.0f);
+    running.update(InputState{}, glm::vec2(0.0f, 1.0f), true, 1.0f);
+
+    const float walked = glm::length(walking.firstPerson().position() - start);
+    const float ran = glm::length(running.firstPerson().position() - start);
+    CHECK_NEAR(walked, 4.0, kEpsilon);
+    CHECK_NEAR(ran, 12.0, kEpsilon);
 }

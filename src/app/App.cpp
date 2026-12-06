@@ -77,7 +77,7 @@ void App::update()
 {
     handleKeys();
     const InputState input = sceneInput();
-    cameraController_.update(input, panAxes(), timer_.deltaSeconds());
+    cameraController_.update(input, moveAxes(), isRunning(), timer_.deltaSeconds());
     partInteraction_.update(input, cursorRay(input), exhibits_, settings_.collisionEnabled);
 }
 
@@ -131,12 +131,17 @@ InputState App::sceneInput() const
     return imgui_.wantsMouse() ? withoutNewMouseInput(input) : input;
 }
 
-glm::vec2 App::panAxes() const
+glm::vec2 App::moveAxes() const
 {
     if (imgui_.wantsKeyboard()) {
         return glm::vec2(0.0f);
     }
     return {keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S)};
+}
+
+bool App::isRunning() const
+{
+    return window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
 }
 
 Ray App::cursorRay(const InputState& input) const

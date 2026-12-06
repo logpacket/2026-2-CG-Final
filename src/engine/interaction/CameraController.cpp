@@ -1,25 +1,36 @@
 #include "engine/interaction/CameraController.h"
 
+#include <glm/vec3.hpp>
+
 namespace {
 
-constexpr float kOrbitRadiansPerPixel = 0.005f;
-constexpr float kPanSpeedPerDistance = 0.5f;
+constexpr glm::vec3 kInitialEyePosition{0.0f, 1.7f, 11.0f};
+constexpr float kInitialEyeYawRadians = 0.0f;
+constexpr float kInitialEyePitchRadians = -0.12f;
+constexpr float kLookRadiansPerPixel = 0.003f;
+constexpr float kWalkMetersPerSecond = 4.0f;
+constexpr float kRunMultiplier = 3.0f;
 
 }  // namespace
 
-void CameraController::update(const InputState& input, const glm::vec2& panAxes, float deltaSeconds)
+CameraController::CameraController()
+    : firstPerson_(kInitialEyePosition, kInitialEyeYawRadians, kInitialEyePitchRadians)
+{}
+
+void CameraController::update(const InputState& input, const glm::vec2& moveAxes, bool isRunning,
+                              float deltaSeconds)
 {
-    orbit_.pan(panAxes, kPanSpeedPerDistance * orbit_.distanceMeters() * deltaSeconds);
+    const float meters = kWalkMetersPerSecond * (isRunning ? kRunMultiplier : 1.0f) * deltaSeconds;
+    firstPerson_.move(moveAxes, meters);
 
     if (input.rightButton.pressed) {
-        isOrbiting_ = true;
+        isTurning_ = true;
     }
     if (!input.rightButton.down) {
-        isOrbiting_ = false;
+        isTurning_ = false;
     }
-    if (isOrbiting_) {
-        orbit_.orbit(-input.cursorDeltaWindow.x * kOrbitRadiansPerPixel,
-                     input.cursorDeltaWindow.y * kOrbitRadiansPerPixel);
+    if (isTurning_) {
+        firstPerson_.look(-input.cursorDeltaWindow.x * kLookRadiansPerPixel,
+                          -input.cursorDeltaWindow.y * kLookRadiansPerPixel);
     }
-    orbit_.zoom(input.scrollSteps);
 }

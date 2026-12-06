@@ -23,7 +23,7 @@ void drawDebugPanel(const DebugPanelInfo& info, DebugPanelSettings& settings)
     ImGui::Checkbox("Collision", &settings.collisionEnabled);
     ImGui::Checkbox("Show ImGui demo", &settings.showImGuiDemo);
     ImGui::Separator();
-    ImGui::TextDisabled("RMB drag: orbit | Wheel: zoom | WASD: pan");
+    ImGui::TextDisabled("RMB drag: look | WASD: walk | Shift: run");
     ImGui::TextDisabled("LMB drag: move a part");
     ImGui::TextDisabled("F1: toggle UI | Esc: quit");
     ImGui::End();
