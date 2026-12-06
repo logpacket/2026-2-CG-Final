@@ -16,7 +16,6 @@
 
 #include <cstddef>
 #include <optional>
-#include <vector>
 
 // 확장: 카메라, 렌더러, 씬 같은 시스템은 멤버로 추가하고 run() 의 각 단계에서 호출한다.
 // 주의: 멤버는 선언의 역순으로 소멸한다. GL 리소스를 가진 멤버는 반드시 window_ 보다 아래에 선언해야
@@ -42,7 +41,7 @@ private:
     FrameTimer timer_;
     Renderer renderer_;
     ExhibitionRoom room_;
-    std::vector<Exhibit> exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
+    Exhibits exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
 
     OrbitCamera orbitCamera_;
     bool orbiting_ = false;

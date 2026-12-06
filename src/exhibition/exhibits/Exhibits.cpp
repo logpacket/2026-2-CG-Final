@@ -3,6 +3,8 @@
 #include "core/AssetPath.h"
 #include "core/geometry/ObjLoader.h"
 #include "core/geometry/Primitives.h"
+#include "core/math/Aabb.h"
+#include "engine/scene/Transform.h"
 #include "exhibition/exhibits/MaterialPresets.h"
 #include "exhibition/room/ExhibitionRoom.h"
 
@@ -62,10 +64,12 @@ std::vector<ExhibitSpec> exhibitSpecs()
     return specs;
 }
 
-std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs, float floorHeightMeters)
+Exhibits loadExhibits(const std::vector<ExhibitSpec>& specs, float floorHeightMeters)
 {
-    std::vector<Exhibit> exhibits;
-    exhibits.reserve(specs.size());
+    Exhibits exhibits;
+    // 처음에 개수만큼 잡아 두어 meshes 가 재할당되지 않게 한다 (objects 가 그 원소를 가리킨다).
+    exhibits.meshes.reserve(specs.size());
+    exhibits.objects.reserve(specs.size());
     for (const ExhibitSpec& spec : specs) {
         const MeshData data = loadMeshOrBox(spec.objPath);
         Transform rotated;
@@ -73,12 +77,13 @@ std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs, float f
         const Aabb localBounds = computeBounds(data);
         Transform transform = placedOnFloor(rotated, localBounds, spec.floorPositionXZ);
         transform.position.y += floorHeightMeters;
-        exhibits.push_back({Mesh(data), localBounds, spec.material, transform});
+        exhibits.meshes.emplace_back(data);
+        exhibits.objects.push_back({&exhibits.meshes.back(), localBounds, spec.material, transform});
     }
     return exhibits;
 }
 
-std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray)
+std::optional<ExhibitHit> pickExhibit(const std::vector<SceneObject>& exhibits, const Ray& ray)
 {
     std::optional<ExhibitHit> nearest;
     for (std::size_t i = 0; i < exhibits.size(); ++i) {

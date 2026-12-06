@@ -131,31 +131,31 @@ void App::updateDrag(const InputState& input)
     }
     const std::optional<glm::vec3> target = dragger_.dragTo(cursorRay(input));
     if (target.has_value()) {
-        exhibits_[*selected_].transform.position = clampToRoomFloor(*target);
+        exhibits_.objects[*selected_].transform.position = clampToRoomFloor(*target);
     }
 }
 
 void App::grabUnderCursor(const InputState& input)
 {
     const Ray ray = cursorRay(input);
-    const std::optional<ExhibitHit> hit = pickExhibit(exhibits_, ray);
+    const std::optional<ExhibitHit> hit = pickExhibit(exhibits_.objects, ray);
     if (!hit.has_value()) {
         selected_.reset();
         dragger_.release();
         return;
     }
     selected_ = hit->index;
-    dragger_.grab(ray.at(hit->distance), exhibits_[hit->index].transform.position);
+    dragger_.grab(ray.at(hit->distance), exhibits_.objects[hit->index].transform.position);
 }
 
 void App::render()
 {
     renderer_.beginFrame(orbitCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
     room_.draw(renderer_);
-    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
-        const Exhibit& exhibit = exhibits_[i];
+    for (std::size_t i = 0; i < exhibits_.objects.size(); ++i) {
+        const SceneObject& exhibit = exhibits_.objects[i];
         const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
-        renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
+        renderer_.draw(*exhibit.mesh, material, exhibit.transform.matrix());
     }
     renderer_.endFrame();
     VE_GL_CHECK();
