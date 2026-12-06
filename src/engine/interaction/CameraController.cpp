@@ -12,7 +12,7 @@ constexpr glm::vec3 kInitialEyePosition{0.0f, 7.5f, 58.0f};
 constexpr float kInitialEyeYawRadians = 0.0f;
 constexpr float kInitialEyePitchRadians = -0.12f;
 constexpr float kLookRadiansPerPixel = 0.003f;
-constexpr float kWalkMetersPerSecond = 4.0f;
+constexpr float kWalkMetersPerSecond = 12.0f;  // 전시관이 넓어서(지름 약 140 m) 빠르게 걷는다
 constexpr float kRunMultiplier = 3.0f;
 constexpr float kBodyRadiusMeters = 0.5f;  // 카메라를 이 반지름의 세로 기둥(서 있는 사람)으로 보고 부딪힌다
 
