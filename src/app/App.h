@@ -5,6 +5,7 @@
 #include "core/InputState.h"
 #include "core/math/Ray.h"
 #include "engine/gfx/Mesh.h"
+#include "engine/interaction/Assembly.h"
 #include "engine/interaction/PartDragger.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
@@ -32,10 +33,12 @@ private:
     void updateCamera(const InputState& input);
     void updateDrag(const InputState& input);
     void grabUnderCursor(const InputState& input);
+    void updateAssemblyTransforms();
     void render();
     void drawUi();
 
     Ray cursorRay(const InputState& input) const;
+    std::optional<std::size_t> findAssemblyCandidate(const Ray& ray) const;
 
     Window window_;
     ImGuiLayer imgui_;
@@ -48,6 +51,9 @@ private:
     bool orbiting_ = false;
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
+
+    Assembly assembly_;
+    std::optional<std::size_t> candidateSlot_;
 
     Lighting lighting_;
 

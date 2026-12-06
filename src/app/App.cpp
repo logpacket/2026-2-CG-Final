@@ -4,11 +4,15 @@
 #include "engine/gfx/GlCheck.h"
 #include "engine/gfx/Material.h"
 #include "engine/scene/Camera.h"
+#include "exhibition/exhibits/AssemblySlots.h"
 
 #include <GLFW/glfw3.h>
 #include <glm/common.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/matrix.hpp>
+
+#include <map>
+#include <optional>
 
 namespace {
 
@@ -50,6 +54,34 @@ Material highlighted(Material material)
     return material;
 }
 
+void placeAssemblyOnFloor(std::vector<Exhibit>& exhibits, const Assembly& assembly, const PartId& partId)
+{
+    const PartId root = assembly.rootOf(partId);
+    std::optional<float> lowestY;
+
+    for (const Exhibit& exhibit : exhibits) {
+        if (assembly.rootOf(exhibit.id) != root) {
+            continue;
+        }
+
+        const Aabb bounds = exhibit.localBounds.transformed(exhibit.transform.matrix());
+
+        if (!bounds.isEmpty() && (!lowestY.has_value() || bounds.min.y < *lowestY)) {
+            lowestY = bounds.min.y;
+        }
+    }
+
+    if (!lowestY.has_value()) {
+        return;
+    }
+
+    for (Exhibit& exhibit : exhibits) {
+        if (assembly.rootOf(exhibit.id) == root) {
+            exhibit.transform.position.y -= *lowestY;
+        }
+    }
+}
+
 }  // namespace
 
 App::App()
@@ -57,6 +89,7 @@ App::App()
       floor_(makePlane(kFloorSizeMeters)), exhibits_(loadExhibits(exhibitSpecs()))
 {
     settings_.vsync = window_.isVSync();
+    assembly_.setSlots(assemblySlots());
 }
 
 void App::run()
@@ -131,20 +164,39 @@ void App::updateDrag(const InputState& input)
     if (input.leftButton.pressed && !imgui_.wantsMouse()) {
         grabUnderCursor(input);
     }
-    if (input.leftButton.released) {
-        dragger_.release();
-    }
+
     if (!dragger_.isGrabbing() || !selected_.has_value()) {
         return;
     }
-    const std::optional<glm::vec3> target = dragger_.dragTo(cursorRay(input));
+
+    const Ray ray = cursorRay(input);
+    const std::optional<glm::vec3> target = dragger_.dragTo(ray);
+
+    Exhibit& exhibit = exhibits_[*selected_];
+
     if (target.has_value()) {
-        exhibits_[*selected_].transform.position = clampToFloor(*target);
+        exhibit.transform.position = clampToFloor(*target);
+        updateAssemblyTransforms();
+        candidateSlot_ = findAssemblyCandidate(ray);
+    } else {
+        candidateSlot_.reset();
+    }
+
+    if (input.leftButton.released) {
+        if (candidateSlot_.has_value() && assembly_.attach(exhibit.id, *candidateSlot_)) {
+            updateAssemblyTransforms();
+            placeAssemblyOnFloor(exhibits_, assembly_, exhibit.id);
+        }
+
+        dragger_.release();
+        candidateSlot_.reset();
     }
 }
 
 void App::grabUnderCursor(const InputState& input)
 {
+    candidateSlot_.reset();
+
     const Ray ray = cursorRay(input);
     const std::optional<ExhibitHit> hit = pickExhibit(exhibits_, ray);
     if (!hit.has_value()) {
@@ -152,8 +204,64 @@ void App::grabUnderCursor(const InputState& input)
         dragger_.release();
         return;
     }
+
     selected_ = hit->index;
-    dragger_.grab(ray.at(hit->distance), exhibits_[hit->index].transform.position);
+
+    const Exhibit& exhibit = exhibits_[hit->index];
+
+    if (assembly_.isAttached(exhibit.id)) {
+        dragger_.release();
+        return;
+    }
+
+    dragger_.grab(ray.at(hit->distance), exhibit.transform.position);
+}
+
+void App::updateAssemblyTransforms()
+{
+    std::map<PartId, Transform> transforms;
+
+    for (const Exhibit& exhibit : exhibits_) {
+        transforms.emplace(exhibit.id, exhibit.transform);
+    }
+
+    for (Exhibit& exhibit : exhibits_) {
+        if (!assembly_.isAttached(exhibit.id)) {
+            continue;
+        }
+
+        const auto transform = assembly_.worldTransform(exhibit.id, transforms);
+
+        if (transform.has_value()) {
+            exhibit.transform = *transform;
+        }
+    }
+}
+
+std::optional<std::size_t> App::findAssemblyCandidate(const Ray& ray) const
+{
+    if (!selected_.has_value()) {
+        return std::nullopt;
+    }
+
+    const auto distance = intersectHorizontalPlane(ray, 0.0f);
+
+    if (!distance.has_value()) {
+        return std::nullopt;
+    }
+
+    const glm::vec3 cursor = ray.at(*distance);
+    const glm::vec2 cursorXZ(cursor.x, cursor.z);
+
+    std::map<PartId, Transform> transforms;
+    std::map<PartId, Aabb> localBounds;
+
+    for (const Exhibit& exhibit : exhibits_) {
+        transforms.emplace(exhibit.id, exhibit.transform);
+        localBounds.emplace(exhibit.id, exhibit.localBounds);
+    }
+
+    return assembly_.findCandidateSlot(exhibits_[*selected_].id, cursorXZ, transforms, localBounds);
 }
 
 void App::render()
