@@ -28,9 +28,11 @@ struct Exhibit {
     Transform transform;
 };
 
+// 전시할 부품 목록. 부품마다 부품 받침대 하나에 올라가도록 위치와 회전이 정해져 있다.
 std::vector<ExhibitSpec> exhibitSpecs();
 
-std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs);
+// 부품의 가장 낮은 점이 높이 floorHeightMeters 에 오도록 놓는다 (부품 받침대 위라면 받침대 윗면 높이).
+std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs, float floorHeightMeters);
 
 struct ExhibitHit {
     std::size_t index = 0;

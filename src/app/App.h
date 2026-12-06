@@ -4,7 +4,6 @@
 #include "core/FrameTimer.h"
 #include "core/InputState.h"
 #include "core/math/Ray.h"
-#include "engine/gfx/Mesh.h"
 #include "engine/interaction/PartDragger.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
@@ -12,6 +11,7 @@
 #include "engine/render/Renderer.h"
 #include "engine/scene/OrbitCamera.h"
 #include "exhibition/exhibits/Exhibits.h"
+#include "exhibition/room/ExhibitionRoom.h"
 #include "exhibition/ui/DebugPanel.h"
 
 #include <cstddef>
@@ -41,8 +41,8 @@ private:
     ImGuiLayer imgui_;
     FrameTimer timer_;
     Renderer renderer_;
-    Mesh floor_;
-    std::vector<Exhibit> exhibits_;
+    ExhibitionRoom room_;
+    std::vector<Exhibit> exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
 
     OrbitCamera orbitCamera_;
     bool orbiting_ = false;
