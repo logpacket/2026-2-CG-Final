@@ -20,10 +20,16 @@ public:
 
     void beginFrame(const Camera& camera, const Lighting& lighting, const glm::ivec2& framebufferSize,
                     const glm::vec3& clearColor);
+
     void draw(const Mesh& mesh, const Material& material, const glm::mat4& model);
+
+    void drawTransparent(const Mesh& mesh, const Material& material, const glm::mat4& model, float opacity);
+
     void endFrame();
 
 private:
+    void drawMesh(const Mesh& mesh, const Material& material, const glm::mat4& model, float opacity);
+
     Shader shader_;
     bool inFrame_ = false;
 };

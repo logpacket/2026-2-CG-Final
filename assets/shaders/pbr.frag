@@ -19,6 +19,7 @@ uniform float uExposure;
 uniform vec3 uBaseColor;
 uniform float uMetallic;
 uniform float uRoughness;
+uniform float uOpacity;
 
 out vec4 outColor;
 
@@ -130,5 +131,5 @@ void main()
     vec3 color = directLight(n, v, nDotV, albedo, roughness, f0) + ambientLight(n, v, nDotV, albedo, roughness, f0);
 
     color = toneMapAces(color * uExposure);
-    outColor = vec4(pow(color, vec3(1.0 / kGamma)), 1.0);
+    outColor = vec4(pow(color, vec3(1.0 / kGamma)), uOpacity);
 }

@@ -40,6 +40,9 @@ constexpr float kHighlightAmount = 0.45f;
 
 constexpr float kAssemblyDurationSeconds = 0.3f;
 
+constexpr glm::vec3 kAssemblyPreviewColor{0.3f, 0.8f, 1.0f};
+constexpr float kAssemblyPreviewOpacity = 0.35f;
+
 float keyAxis(const Window& window, int positiveKey, int negativeKey)
 {
     return (window.isKeyDown(positiveKey) ? 1.0f : 0.0f) - (window.isKeyDown(negativeKey) ? 1.0f : 0.0f);
@@ -346,6 +349,90 @@ std::optional<std::size_t> App::findAssemblyCandidate(const Ray& ray) const
     return assembly_.findCandidateSlot(exhibits_[*selected_].id, cursorXZ, transforms, localBounds);
 }
 
+std::optional<Transform> App::assemblyPreviewTransform() const
+{
+    const auto selected = selected_;
+    const auto slotIndex = candidateSlot_;
+
+    if (!selected.has_value() || !slotIndex.has_value()) {
+        return std::nullopt;
+    }
+
+    const PartId& partId = exhibits_[*selected].id;
+
+    // 실제 조립 관계를 변경하지 않고 최종 조립 위치를 계산한다.
+    Assembly previewAssembly = assembly_;
+
+    if (!previewAssembly.attach(partId, *slotIndex)) {
+        return std::nullopt;
+    }
+
+    std::map<PartId, Transform> transforms;
+
+    for (const Exhibit& exhibit : exhibits_) {
+        transforms.emplace(exhibit.id, exhibit.transform);
+    }
+
+    const auto target = previewAssembly.worldTransform(partId, transforms);
+
+    if (!target.has_value()) {
+        return std::nullopt;
+    }
+
+    Transform preview = *target;
+    const PartId root = previewAssembly.rootOf(partId);
+
+    std::optional<float> lowestY;
+
+    for (const Exhibit& exhibit : exhibits_) {
+        if (previewAssembly.rootOf(exhibit.id) != root) {
+            continue;
+        }
+
+        const auto worldTransform = previewAssembly.worldTransform(exhibit.id, transforms);
+
+        if (!worldTransform.has_value()) {
+            continue;
+        }
+
+        const Aabb bounds = exhibit.localBounds.transformed(worldTransform->matrix());
+
+        if (!bounds.isEmpty() && (!lowestY.has_value() || bounds.min.y < *lowestY)) {
+            lowestY = bounds.min.y;
+        }
+    }
+
+    if (lowestY.has_value()) {
+        preview.position.y -= *lowestY;
+    }
+
+    return preview;
+}
+
+void App::renderAssemblyPreview()
+{
+    const auto selected = selected_;
+
+    if (!dragger_.isGrabbing() || !selected.has_value()) {
+        return;
+    }
+
+    const auto preview = assemblyPreviewTransform();
+
+    if (!preview.has_value()) {
+        return;
+    }
+
+    const Exhibit& exhibit = exhibits_[*selected];
+
+    Material material = exhibit.material;
+    material.baseColor = kAssemblyPreviewColor;
+    material.metallic = 0.0f;
+    material.roughness = 0.6f;
+
+    renderer_.drawTransparent(exhibit.mesh, material, preview->matrix(), kAssemblyPreviewOpacity);
+}
+
 void App::render()
 {
     renderer_.beginFrame(orbitCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
@@ -356,6 +443,8 @@ void App::render()
         const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
         renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
     }
+
+    renderAssemblyPreview();
 
     renderer_.endFrame();
     VE_GL_CHECK();

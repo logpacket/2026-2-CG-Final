@@ -51,6 +51,9 @@ private:
     Ray cursorRay(const InputState& input) const;
     std::optional<std::size_t> findAssemblyCandidate(const Ray& ray) const;
 
+    std::optional<Transform> assemblyPreviewTransform() const;
+    void renderAssemblyPreview();
+
     Window window_;
     ImGuiLayer imgui_;
     FrameTimer timer_;

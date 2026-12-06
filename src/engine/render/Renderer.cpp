@@ -29,6 +29,7 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
     inFrame_ = true;
 
     glViewport(0, 0, framebufferSize.x, framebufferSize.y);
+    glDepthMask(GL_TRUE);
     glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
@@ -54,11 +55,33 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
 void Renderer::draw(const Mesh& mesh, const Material& material, const glm::mat4& model)
 {
     assert(inFrame_);
+    drawMesh(mesh, material, model, 1.0f);
+}
+
+void Renderer::drawTransparent(const Mesh& mesh, const Material& material, const glm::mat4& model,
+                               float opacity)
+{
+    assert(inFrame_);
+
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+
+    drawMesh(mesh, material, model, opacity);
+
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+}
+
+void Renderer::drawMesh(const Mesh& mesh, const Material& material, const glm::mat4& model, float opacity)
+{
     shader_.setMat4("uModel", model);
     shader_.setMat3("uNormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
     shader_.setVec3("uBaseColor", srgbToLinear(material.baseColor));
     shader_.setFloat("uMetallic", material.metallic);
     shader_.setFloat("uRoughness", material.roughness);
+    shader_.setFloat("uOpacity", opacity);
     mesh.draw();
 }
 
