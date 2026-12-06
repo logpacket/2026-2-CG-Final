@@ -9,7 +9,7 @@
 #include "engine/platform/Window.h"
 #include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
-#include "engine/scene/OrbitCamera.h"
+#include "engine/scene/FirstPersonCamera.h"
 #include "exhibition/exhibits/Exhibits.h"
 #include "exhibition/room/ExhibitionRoom.h"
 #include "exhibition/ui/DebugPanel.h"
@@ -43,8 +43,8 @@ private:
     ExhibitionRoom room_;
     Exhibits exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
 
-    OrbitCamera orbitCamera_;
-    bool orbiting_ = false;
+    FirstPersonCamera firstPersonCamera_;
+    bool turning_ = false;  // 오른쪽 버튼을 누른 채 고개를 돌리는 중
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
 

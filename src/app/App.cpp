@@ -15,15 +15,14 @@ constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
 constexpr const char* kWindowTitle = "Interactive 3D Virtual Exhibition";
 
-// 처음 시점: 앞쪽 부품 받침대 바로 뒤(전시관 벽 안쪽)에서 가운데 엔진 받침대와 건너편 받침대들을 내려다본다.
-// 받침대 원이 넓어서 한 화면에 다 담기지 않으므로, 가운데를 중심으로 돌려 보며 둘러본다.
-constexpr glm::vec3 kInitialCameraTarget{0.0f, 4.0f, 0.0f};
-constexpr float kInitialCameraYawRadians = 0.0f;
-constexpr float kInitialCameraPitchRadians = 0.30f;
-constexpr float kInitialCameraDistanceMeters = 60.0f;
-
-constexpr float kOrbitRadiansPerPixel = 0.005f;
-constexpr float kPanSpeedPerDistance = 0.5f;
+// 1인칭 처음 시점: 앞쪽(+Z) 부품 받침대 뒤, 전시관 벽 안쪽에서 가운데 엔진 받침대 쪽을 본다.
+// 받침대 윗면이 바닥에서 약 5.5 m 라서, 눈높이를 그보다 높여 받침대 위 부품이 보이게 한다.
+constexpr glm::vec3 kInitialEyePosition{0.0f, 7.5f, 58.0f};
+constexpr float kInitialEyeYawRadians = 0.0f;       // -Z 쪽(전시관 가운데)을 본다
+constexpr float kInitialEyePitchRadians = -0.12f;   // 살짝 내려다본다
+constexpr float kLookRadiansPerPixel = 0.003f;
+constexpr float kWalkMetersPerSecond = 4.0f;
+constexpr float kRunMultiplier = 3.0f;              // Shift 를 누르면 이만큼 빨라진다
 
 constexpr glm::vec3 kHighlightColor{1.0f, 0.85f, 0.4f};
 constexpr float kHighlightAmount = 0.45f;
@@ -44,8 +43,7 @@ Material highlighted(Material material)
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
       exhibits_(loadExhibits(exhibitSpecs(), room_.partsStandTopMeters())),
-      orbitCamera_(kInitialCameraTarget, kInitialCameraYawRadians, kInitialCameraPitchRadians,
-                   kInitialCameraDistanceMeters),
+      firstPersonCamera_(kInitialEyePosition, kInitialEyeYawRadians, kInitialEyePitchRadians),
       lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
@@ -98,23 +96,21 @@ void App::handleKeys()
 void App::updateCamera(const InputState& input)
 {
     if (!imgui_.wantsKeyboard()) {
-        const float panMeters = kPanSpeedPerDistance * orbitCamera_.distanceMeters() * timer_.deltaSeconds();
-        const glm::vec2 panAxes(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A),
-                                keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
-        orbitCamera_.pan(panAxes, panMeters);
+        const bool running = window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
+        const float meters = kWalkMetersPerSecond * (running ? kRunMultiplier : 1.0f) * timer_.deltaSeconds();
+        const glm::vec2 moveAxes(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
+        firstPersonCamera_.move(moveAxes, meters);
     }
+    // 오른쪽 버튼을 누른 채 커서를 움직이면 고개를 돌린다 (오른쪽으로 밀면 오른쪽, 위로 밀면 위를 본다)
     if (input.rightButton.pressed && !imgui_.wantsMouse()) {
-        orbiting_ = true;
+        turning_ = true;
     }
     if (!input.rightButton.down) {
-        orbiting_ = false;
+        turning_ = false;
     }
-    if (orbiting_) {
-        orbitCamera_.orbit(-input.cursorDeltaWindow.x * kOrbitRadiansPerPixel,
-                           input.cursorDeltaWindow.y * kOrbitRadiansPerPixel);
-    }
-    if (!imgui_.wantsMouse()) {
-        orbitCamera_.zoom(input.scrollSteps);
+    if (turning_) {
+        firstPersonCamera_.look(-input.cursorDeltaWindow.x * kLookRadiansPerPixel,
+                                -input.cursorDeltaWindow.y * kLookRadiansPerPixel);
     }
 }
 
@@ -150,7 +146,7 @@ void App::grabUnderCursor(const InputState& input)
 
 void App::render()
 {
-    renderer_.beginFrame(orbitCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
+    renderer_.beginFrame(firstPersonCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
     room_.draw(renderer_);
     for (std::size_t i = 0; i < exhibits_.objects.size(); ++i) {
         const SceneObject& exhibit = exhibits_.objects[i];
@@ -179,8 +175,7 @@ void App::drawUi()
 
 Ray App::cursorRay(const InputState& input) const
 {
-    const glm::mat4 viewProjection =
-        orbitCamera_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
+    const glm::mat4 viewProjection = firstPersonCamera_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
     const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
 }
