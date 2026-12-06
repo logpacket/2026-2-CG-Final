@@ -1,4 +1,5 @@
-// Blinn-Phong 셰이더 하나로 장면을 그린다. 프레임마다 beginFrame → 물체마다 draw → endFrame 순서로 부른다.
+// 장면을 PBR(Cook-Torrance) 셰이더로 그린다 (assets/shaders/pbr.*).
+// 프레임마다 beginFrame → 물체마다 draw → endFrame 순서로 부른다.
 #pragma once
 
 #include "engine/gfx/Material.h"
@@ -11,6 +12,8 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+// 확장: 그림자(A 담당)는 pbr.frag 의 directLight() 결과에 가시성을 곱하는 식으로 넣는다.
+//       그림자 맵과 광원 행렬 uniform 은 beginFrame 에서 넘긴다.
 class Renderer {
 public:
     Renderer();
