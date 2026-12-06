@@ -39,6 +39,7 @@ App::App()
       lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
+    cameraController_.setColliders(room_.cameraColliders());
 }
 
 void App::run()
