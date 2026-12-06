@@ -14,6 +14,7 @@
 
 #include <map>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace {
@@ -450,6 +451,41 @@ void App::render()
     VE_GL_CHECK();
 }
 
+ui::AssemblyPanelInfo App::assemblyPanelInfo() const
+{
+    static const std::map<PartId, std::string> partNames{
+        {"crankshaft", "Crankshaft + Flywheel + Timing Gear"},
+        {"piston_assembly", "Piston + Connecting Rod"},
+        {"oil_pan", "Oil Pan"},
+        {"cylinder_head", "Cylinder Head"},
+        {"valve", "Valve + Valve Spring"},
+        {"camshaft", "Camshaft"},
+        {"spark_plug", "Spark Plug"},
+        {"intake_manifold", "Intake Manifold"},
+        {"exhaust_manifold", "Exhaust Manifold"},
+        {"head_cap", "Cylinder Head Cap"},
+    };
+
+    ui::AssemblyPanelInfo info;
+    const auto& slots = assembly_.slots();
+
+    info.totalSlots = slots.size();
+
+    for (std::size_t i = 0; i < slots.size(); ++i) {
+        if (assembly_.isSlotOccupied(i)) {
+            ++info.attachedSlots;
+            continue;
+        }
+
+        const PartId& partId = slots[i].partId;
+        const auto name = partNames.find(partId);
+
+        info.remainingParts.push_back(name != partNames.end() ? name->second : partId);
+    }
+
+    return info;
+}
+
 void App::drawUi()
 {
     if (!showUi_) {
@@ -466,37 +502,10 @@ void App::drawUi()
         window_.setVSync(settings_.vsync);
     }
 
-    // 조립 패널에 전달할 임시 조립 정보
-    // Issue #17 구현 이후 실제 조립 슬롯 데이터로 교체한다.
-    ui::AssemblyPanelInfo assemblyInfo;
+    ui::drawAssemblyPanel(assemblyPanelInfo(), assemblySettings_);
 
-    // 전체 조립 슬롯 개수와 현재 조립된 슬롯 개수
-    assemblyInfo.totalSlots = 4;
-    assemblyInfo.attachedSlots = assemblyPreviewAttached_ ? assemblyInfo.totalSlots : 0;
-
-    // 아직 조립되지 않은 부품 목록을 구성한다.
-    if (!assemblyPreviewAttached_) {
-        assemblyInfo.remainingParts = {"Crankshaft", "Gear", "Piston Assembly", "Spark Plug"};
-    }
-
-    // 조립 정보와 설정값을 전달하여 조립 패널을 그린다.
-    ui::drawAssemblyPanel(assemblyInfo, assemblySettings_);
-
-    // 자동 조립 버튼을 눌렀을 때 임시 조립 상태를 변경한다.
-    if (assemblySettings_.autoAssembleRequested) {
-        assemblyPreviewAttached_ = true;
-        assemblySettings_.explodedAmount = 0.0f;
-
-        // 동일한 요청이 다음 프레임에서 반복되지 않도록 초기화한다.
-        assemblySettings_.autoAssembleRequested = false;
-    }
-
-    // 전체 분해 버튼을 눌렀을 때 임시 조립 상태를 초기화한다.
-    if (assemblySettings_.disassembleAllRequested) {
-        assemblyPreviewAttached_ = false;
-        assemblySettings_.explodedAmount = 0.0f;
-        assemblySettings_.disassembleAllRequested = false;
-    }
+    assemblySettings_.autoAssembleRequested = false;
+    assemblySettings_.disassembleAllRequested = false;
 }
 
 Ray App::cursorRay(const InputState& input) const

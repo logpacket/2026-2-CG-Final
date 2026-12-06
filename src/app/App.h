@@ -49,6 +49,8 @@ private:
     void render();
     void drawUi();
 
+    ui::AssemblyPanelInfo assemblyPanelInfo() const;
+
     Ray cursorRay(const InputState& input) const;
     std::optional<std::size_t> findAssemblyCandidate(const Ray& ray) const;
 
@@ -77,8 +79,6 @@ private:
 
     ui::DebugPanelSettings settings_;
     ui::AssemblyPanelSettings assemblySettings_;
-
-    bool assemblyPreviewAttached_ = false;
 
     bool showUi_ = true;
     bool f1WasDown_ = false;
