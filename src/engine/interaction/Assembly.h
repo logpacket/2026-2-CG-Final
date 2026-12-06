@@ -1,8 +1,10 @@
 // 부품의 조립 슬롯과 조립 관계를 정의한다.
 #pragma once
 
+#include "core/math/Aabb.h"
 #include "engine/scene/Transform.h"
 
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <cstddef>
@@ -40,6 +42,10 @@ public:
 
     std::optional<Transform> worldTransform(const PartId& partId,
                                             const std::map<PartId, Transform>& transforms) const;
+
+    std::optional<std::size_t> findCandidateSlot(const PartId& partId, const glm::vec2& cursorXZ,
+                                                 const std::map<PartId, Transform>& transforms,
+                                                 const std::map<PartId, Aabb>& localBounds) const;
 
 private:
     std::vector<AssemblySlot> slots_;

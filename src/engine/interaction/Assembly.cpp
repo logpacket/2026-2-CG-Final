@@ -1,6 +1,8 @@
 // 부품의 조립 상태와 계층적 변환을 관리한다.
 #include "engine/interaction/Assembly.h"
 
+#include <limits>
+
 void Assembly::setSlots(const std::vector<AssemblySlot>& slots)
 {
     slots_ = slots;
@@ -110,4 +112,58 @@ std::optional<Transform> Assembly::worldTransform(const PartId& partId,
     }
 
     return composeTransforms(*parentTransform, slot.localTransform);
+}
+
+std::optional<std::size_t> Assembly::findCandidateSlot(const PartId& partId, const glm::vec2& cursorXZ,
+                                                       const std::map<PartId, Transform>& transforms,
+                                                       const std::map<PartId, Aabb>& localBounds) const
+{
+    const auto partBounds = localBounds.find(partId);
+
+    if (partId.empty() || isAttached(partId) || partBounds == localBounds.end() ||
+        partBounds->second.isEmpty()) {
+        return std::nullopt;
+    }
+
+    std::optional<std::size_t> nearest;
+    float nearestDistanceSquared = std::numeric_limits<float>::max();
+
+    for (std::size_t i = 0; i < slots_.size(); ++i) {
+        const AssemblySlot& slot = slots_[i];
+
+        if (slot.partId != partId || isSlotOccupied(i) || slot.parentId.empty() ||
+            rootOf(slot.parentId) == partId) {
+            continue;
+        }
+
+        const auto parentTransform = worldTransform(slot.parentId, transforms);
+        const auto parentBounds = localBounds.find(slot.parentId);
+
+        if (!parentTransform.has_value() || parentBounds == localBounds.end() ||
+            parentBounds->second.isEmpty()) {
+            continue;
+        }
+
+        const Aabb worldBounds = parentBounds->second.transformed(parentTransform->matrix());
+
+        if (cursorXZ.x < worldBounds.min.x || cursorXZ.x > worldBounds.max.x ||
+            cursorXZ.y < worldBounds.min.z || cursorXZ.y > worldBounds.max.z) {
+            continue;
+        }
+
+        const Transform target = composeTransforms(*parentTransform, slot.localTransform);
+
+        const glm::vec3 center = partBounds->second.transformed(target.matrix()).center();
+
+        const float dx = cursorXZ.x - center.x;
+        const float dz = cursorXZ.y - center.z;
+        const float distanceSquared = dx * dx + dz * dz;
+
+        if (distanceSquared < nearestDistanceSquared) {
+            nearestDistanceSquared = distanceSquared;
+            nearest = i;
+        }
+    }
+
+    return nearest;
 }
