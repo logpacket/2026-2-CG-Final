@@ -25,7 +25,6 @@ constexpr float kRestingGapMeters = 0.01f;
 constexpr float kMaxStepMeters = 0.25f;
 // 주의: 한 프레임의 검사 횟수를 묶어 두므로, 멀리 끌면 남은 거리는 다음 프레임에 마저 간다.
 constexpr int kMaxStepsPerMove = 32;
-constexpr float kMaxPushSpeed = 3.0f;
 constexpr float kWakeMarginMeters = 0.05f;
 constexpr PhysicsSettings kPhysics{};
 
@@ -60,10 +59,10 @@ glm::vec3 horizontal(const glm::vec3& vector)
     return {vector.x, 0.0f, vector.z};
 }
 
-glm::vec3 limited(const glm::vec3& vector, float maxLength)
+float massOf(const Bvh& bvh, const Material& material, const Transform& transform)
 {
-    const float length = glm::length(vector);
-    return length > maxLength ? vector * (maxLength / length) : vector;
+    const glm::vec3& scale = transform.scale;
+    return material.densityKgPerCubicMeter * bvh.volume() * std::abs(scale.x * scale.y * scale.z);
 }
 
 }  // namespace
@@ -76,12 +75,14 @@ ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightM
     bvhs_.reserve(specs.size());
     objects_.reserve(specs.size());
     motions_.resize(specs.size());
+    massesKg_.reserve(specs.size());
     for (const ExhibitSpec& spec : specs) {
         const MeshData data = loadMeshOrBox(spec.objPath);
         const Bvh& bvh = bvhs_.emplace_back(data);
         const Mesh& mesh = meshes_.emplace_back(data);
         objects_.push_back(
             {&mesh, &bvh, bvh.bounds(), spec.material, placementOf(spec, bvh.bounds(), floorHeightMeters)});
+        massesKg_.push_back(massOf(bvh, spec.material, objects_.back().transform));
     }
 }
 
@@ -116,10 +117,9 @@ MoveOutcome ExhibitSet::moveTo(std::size_t index, const glm::vec3& target, bool 
     const glm::vec3 step = distance > kMaxStepMeters * static_cast<float>(kMaxStepsPerMove)
                                ? offset * (kMaxStepMeters / distance)
                                : offset / static_cast<float>(stepCount);
-    const glm::vec3 pushVelocity =
-        lastDeltaSeconds_ > 0.0f
-            ? limited(horizontal(step) * static_cast<float>(stepCount) / lastDeltaSeconds_, kMaxPushSpeed)
-            : glm::vec3(0.0f);
+    const glm::vec3 pushVelocity = lastDeltaSeconds_ > 0.0f
+                                       ? horizontal(step) * static_cast<float>(stepCount) / lastDeltaSeconds_
+                                       : glm::vec3(0.0f);
     const auto collides = [this, index](const glm::vec3& position) {
         return collidesAt(index, position, std::nullopt);
     };
@@ -182,7 +182,7 @@ bool ExhibitSet::collidesAt(std::size_t index, const glm::vec3& position,
     return false;
 }
 
-void ExhibitSet::pushAside(std::size_t pusher, const glm::vec3& pusherTarget, const glm::vec3& velocity)
+void ExhibitSet::pushAside(std::size_t pusher, const glm::vec3& pusherTarget, const glm::vec3& pusherVelocity)
 {
     const SceneObject& current = objects_[pusher];
     SceneObject candidate = current;
@@ -194,13 +194,15 @@ void ExhibitSet::pushAside(std::size_t pusher, const glm::vec3& pusherTarget, co
             overlaps(current, objects_[i])) {
             continue;
         }
+        const std::optional<glm::vec3> velocity =
+            pushedVelocity(massesKg_[pusher], massesKg_[i], pusherVelocity, kPhysics);
         const glm::vec3 pushed = objects_[i].transform.position + offset;
-        if (collidesAt(i, pushed, pusher)) {
+        if (!velocity.has_value() || collidesAt(i, pushed, pusher)) {
             continue;
         }
         const Aabb before = worldBounds(objects_[i]);
         objects_[i].transform.position = pushed;
-        motions_[i] = Motion{glm::vec3(velocity.x, motions_[i].velocity.y, velocity.z), true};
+        motions_[i] = Motion{glm::vec3(velocity->x, motions_[i].velocity.y, velocity->z), true};
         wakePartsTouching(before, i);
     }
 }

@@ -11,6 +11,7 @@ struct DebugPanelInfo {
     float fps = 0.0f;
     float frameMs = 0.0f;
     glm::ivec2 framebufferSize{0};
+    float selectedMassKg = 0.0f;
 };
 
 // 패널에서 사용자가 바꾸는 값. 패널이 직접 수정하고 App 이 그 값을 읽어 쓴다.

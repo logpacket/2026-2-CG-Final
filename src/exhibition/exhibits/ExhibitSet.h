@@ -32,6 +32,8 @@ public:
     std::size_t size() const { return objects_.size(); }
     const SceneObject& operator[](std::size_t index) const { return objects_[index]; }
 
+    float massKg(std::size_t index) const { return massesKg_[index]; }
+
     std::optional<ExhibitHit> pick(const Ray& rayWorld) const;
 
     MoveOutcome moveTo(std::size_t index, const glm::vec3& target, bool avoidOverlap);
@@ -40,7 +42,7 @@ public:
 
 private:
     bool collidesAt(std::size_t index, const glm::vec3& position, std::optional<std::size_t> ignored) const;
-    void pushAside(std::size_t pusher, const glm::vec3& pusherTarget, const glm::vec3& velocity);
+    void pushAside(std::size_t pusher, const glm::vec3& pusherTarget, const glm::vec3& pusherVelocity);
     void wakePartsTouching(const Aabb& area, std::size_t except);
     bool canCollide(std::size_t first, std::size_t second) const;
     bool followsPhysics(std::size_t index) const;
@@ -50,5 +52,6 @@ private:
     std::vector<SceneObject> objects_;
     std::vector<const SceneObject*> obstacles_;
     std::vector<Motion> motions_;
+    std::vector<float> massesKg_;
     float lastDeltaSeconds_ = 0.0f;
 };

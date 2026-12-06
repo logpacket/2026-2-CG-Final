@@ -109,3 +109,14 @@ void stepMotion(glm::vec3& position, Motion& motion, float deltaSeconds, const P
         motion = Motion{};
     }
 }
+
+std::optional<glm::vec3> pushedVelocity(float pusherKg, float pushedKg, const glm::vec3& pusherVelocity,
+                                        const PhysicsSettings& settings)
+{
+    if (pusherKg <= 0.0f || pushedKg > settings.maxPushMassRatio * pusherKg) {
+        return std::nullopt;
+    }
+    glm::vec3 velocity = pusherVelocity * ((1.0f + settings.restitution) * pusherKg / (pusherKg + pushedKg));
+    limitSpeed(velocity, settings.maxPushSpeed);
+    return velocity;
+}

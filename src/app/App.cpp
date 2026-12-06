@@ -110,6 +110,9 @@ void App::drawUi()
     info.fps = timer_.fps();
     info.frameMs = timer_.frameMilliseconds();
     info.framebufferSize = window_.framebufferSize();
+    if (const std::optional<std::size_t> selected = partInteraction_.selected(); selected.has_value()) {
+        info.selectedMassKg = exhibits_.massKg(*selected);
+    }
     ui::drawDebugPanel(info, settings_);
 
     if (settings_.vsync != window_.isVSync()) {

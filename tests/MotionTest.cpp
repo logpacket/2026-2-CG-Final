@@ -94,3 +94,28 @@ TEST_CASE(sleepingBodyDoesNotMove)
     run(position, motion, 10, kFrameSeconds, kSettings, onFloor);
     CHECK_VEC3_NEAR(position, glm::vec3(0.0f, 5.0f, 0.0f), 1e-6);
 }
+
+TEST_CASE(heavierPartIsPushedMoreSlowly)
+{
+    const glm::vec3 pusherVelocity(1.0f, 0.0f, 0.0f);
+    const std::optional<glm::vec3> sameMass = pushedVelocity(10.0f, 10.0f, pusherVelocity, kSettings);
+    const std::optional<glm::vec3> heavier = pushedVelocity(10.0f, 25.0f, pusherVelocity, kSettings);
+    CHECK(sameMass.has_value() && heavier.has_value());
+    CHECK_NEAR(sameMass.value_or(glm::vec3(0.0f)).x, 0.5f * (1.0f + kSettings.restitution), 1e-5);
+    CHECK(heavier.value_or(glm::vec3(1.0f)).x < sameMass.value_or(glm::vec3(0.0f)).x);
+}
+
+TEST_CASE(partTooHeavyForPusherIsNotPushed)
+{
+    const glm::vec3 pusherVelocity(1.0f, 0.0f, 0.0f);
+    CHECK(!pushedVelocity(10.0f, 10.0f * kSettings.maxPushMassRatio + 1.0f, pusherVelocity, kSettings)
+               .has_value());
+    CHECK(!pushedVelocity(0.0f, 1.0f, pusherVelocity, kSettings).has_value());
+}
+
+TEST_CASE(lightPartIsPushedNoFasterThanLimit)
+{
+    const std::optional<glm::vec3> velocity =
+        pushedVelocity(100.0f, 1.0f, glm::vec3(10.0f, 0.0f, 0.0f), kSettings);
+    CHECK_NEAR(velocity.value_or(glm::vec3(0.0f)).x, kSettings.maxPushSpeed, 1e-5);
+}

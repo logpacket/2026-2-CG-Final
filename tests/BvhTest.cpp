@@ -99,6 +99,19 @@ glm::mat4 randomPlacement(Random& random, const glm::vec3& low, const glm::vec3&
     return glm::translate(glm::mat4(1.0f), position) * glm::mat4_cast(rotation);
 }
 
+MeshData withMesh(MeshData mesh, const MeshData& other, const glm::vec3& offset)
+{
+    const auto first = static_cast<std::uint32_t>(mesh.vertices.size());
+    for (Vertex vertex : other.vertices) {
+        vertex.position += offset;
+        mesh.vertices.push_back(vertex);
+    }
+    for (const std::uint32_t index : other.indices) {
+        mesh.indices.push_back(first + index);
+    }
+    return mesh;
+}
+
 }  // namespace
 
 TEST_CASE(bvhLeavesHoldEveryTriangleExactlyOnce)
@@ -191,4 +204,23 @@ TEST_CASE(emptyBvhNeverHits)
     CHECK(!empty.raycast(Ray{glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)}).has_value());
     CHECK(!empty.overlaps(glm::mat4(1.0f), box, glm::mat4(1.0f)));
     CHECK(empty.bounds().isEmpty());
+    CHECK(empty.volume() == 0.0f);
+}
+
+TEST_CASE(boxVolumeIsWidthTimesHeightTimesDepth)
+{
+    CHECK_NEAR(Bvh(makeBox(glm::vec3(2.0f, 1.0f, 0.5f))).volume(), 1.0, 1e-3);
+}
+
+TEST_CASE(boxMissingOneFaceStillHasItsVolume)
+{
+    MeshData open = makeBox(glm::vec3(2.0f, 1.0f, 0.5f));
+    open.indices.resize(open.indices.size() - 6);
+    CHECK_NEAR(Bvh(open).volume(), 1.0, 1e-3);
+}
+
+TEST_CASE(separateBoxesInOneMeshAddUp)
+{
+    const MeshData box = makeBox(glm::vec3(1.0f));
+    CHECK_NEAR(Bvh(withMesh(box, box, glm::vec3(3.0f, 0.0f, 0.0f))).volume(), 2.0, 1e-3);
 }
