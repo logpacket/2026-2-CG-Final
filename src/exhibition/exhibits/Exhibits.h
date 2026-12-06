@@ -8,9 +8,14 @@
 #include <string>
 #include <vector>
 
+// 주의: 모델은 실제 엔진의 약 12 배 크기다. 부피로 질량을 구할 때 실제 크기로 되돌려 잰다.
+inline constexpr float kRealMetersPerModelMeter = 1.0f / 12.0f;
+
 struct ExhibitSpec {
     std::string objPath;
     Material material;
+    // 주의: 0 이면 재질 밀도 × 실제 크기의 부피로 구한다. 모델이 속 빈 껍데기면 실제보다 훨씬 가벼워지므로 아는 무게를 적는다.
+    float massKg = 0.0f;
     glm::vec2 floorPositionXZ{0.0f};
     float yawRadians = 0.0f;
 };

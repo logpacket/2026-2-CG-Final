@@ -13,27 +13,28 @@ std::vector<ExhibitSpec> exhibitSpecs()
     struct Part {
         const char* objPath = nullptr;
         Material material;
+        float massKg = 0.0f;
     };
     const Part parts[] = {
-        {"models/cylinder_block.obj", kDarkCeramicMetal},
-        {"models/cylinderHead.obj", kDarkCeramicMetal},
-        {"models/headCap.obj", kDarkCeramicMetal},
-        {"models/camSharft.obj", kDarkGrayMetal},
-        {"models/valve.obj", kDarkGrayMetal},
-        {"models/spark_plug.obj", kDarkGrayMetal},
-        {"models/IntakeManifold.obj", kPolishedSteel},
-        {"models/ExhaustManifold.obj", kPolishedSteel},
-        {"models/oilPan.obj", kBlackMetal},
-        {"models/crankshaft.obj", kDarkGrayMetal},
-        {"models/piston_assembly.obj", kGrayMetal},
+        {"models/cylinder_block.obj", kDarkCeramicMetal, 30.0f},
+        {"models/cylinderHead.obj", kDarkCeramicMetal, 12.0f},
+        {"models/headCap.obj", kDarkCeramicMetal, 2.0f},
+        {"models/camSharft.obj", kDarkGrayMetal, 3.0f},
+        {"models/valve.obj", kDarkGrayMetal, 0.05f},
+        {"models/spark_plug.obj", kDarkGrayMetal, 0.05f},
+        {"models/IntakeManifold.obj", kPolishedSteel, 4.0f},
+        {"models/ExhaustManifold.obj", kPolishedSteel, 6.0f},
+        {"models/oilPan.obj", kBlackMetal, 3.0f},
+        {"models/crankshaft.obj", kDarkGrayMetal, 15.0f},
+        {"models/piston_assembly.obj", kGrayMetal, 0.9f},
     };
     static_assert(std::size(parts) <= kPartsStandCount, "every part needs its own parts stand");
 
     std::vector<ExhibitSpec> specs;
     specs.reserve(std::size(parts));
     for (std::size_t i = 0; i < std::size(parts); ++i) {
-        specs.push_back(
-            {parts[i].objPath, parts[i].material, partsStandPositionXZ(i), partsStandYawRadians(i)});
+        specs.push_back({parts[i].objPath, parts[i].material, parts[i].massKg, partsStandPositionXZ(i),
+                         partsStandYawRadians(i)});
     }
     return specs;
 }

@@ -18,7 +18,7 @@ void drawDebugPanel(const DebugPanelInfo& info, DebugPanelSettings& settings)
     ImGui::Text("FPS: %.1f (%.2f ms)", info.fps, info.frameMs);
     ImGui::Text("Framebuffer: %d x %d", info.framebufferSize.x, info.framebufferSize.y);
     if (info.selectedMassKg > 0.0f) {
-        ImGui::Text("Selected part: %.0f kg", info.selectedMassKg);
+        ImGui::Text("Selected part: %.3g kg", info.selectedMassKg);
     }
     ImGui::Separator();
     ImGui::ColorEdit3("Clear color", glm::value_ptr(settings.clearColor));

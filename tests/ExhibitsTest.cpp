@@ -13,3 +13,12 @@ TEST_CASE(exhibitSpecsPointToExistingModels)
         }
     }
 }
+
+TEST_CASE(exhibitMassesAreRealEnginePartWeights)
+{
+    for (const ExhibitSpec& spec : exhibitSpecs()) {
+        if (spec.massKg <= 0.0f || spec.massKg > 50.0f) {
+            test::reportFailure(__FILE__, __LINE__, spec.objPath + " has no realistic mass");
+        }
+    }
+}

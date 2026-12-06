@@ -59,10 +59,14 @@ glm::vec3 horizontal(const glm::vec3& vector)
     return {vector.x, 0.0f, vector.z};
 }
 
-float massOf(const Bvh& bvh, const Material& material, const Transform& transform)
+float massOf(const ExhibitSpec& spec, const Bvh& bvh, const Transform& transform)
 {
-    const glm::vec3& scale = transform.scale;
-    return material.densityKgPerCubicMeter * bvh.volume() * std::abs(scale.x * scale.y * scale.z);
+    if (spec.massKg > 0.0f) {
+        return spec.massKg;
+    }
+    const glm::vec3 realScale = transform.scale * kRealMetersPerModelMeter;
+    return spec.material.densityKgPerCubicMeter * bvh.volume() *
+           std::abs(realScale.x * realScale.y * realScale.z);
 }
 
 }  // namespace
@@ -82,7 +86,7 @@ ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightM
         const Mesh& mesh = meshes_.emplace_back(data);
         objects_.push_back(
             {&mesh, &bvh, bvh.bounds(), spec.material, placementOf(spec, bvh.bounds(), floorHeightMeters)});
-        massesKg_.push_back(massOf(bvh, spec.material, objects_.back().transform));
+        massesKg_.push_back(massOf(spec, bvh, objects_.back().transform));
     }
 }
 
