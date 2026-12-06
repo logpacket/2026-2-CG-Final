@@ -13,6 +13,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/matrix.hpp>
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -107,6 +108,12 @@ App::App()
 {
     settings_.vsync = window_.isVSync();
     assembly_.setSlots(assemblySlots());
+
+    initialExhibitTransforms_.reserve(exhibits_.size());
+
+    for (const Exhibit& exhibit : exhibits_) {
+        initialExhibitTransforms_.push_back(exhibit.transform);
+    }
 }
 
 void App::run()
@@ -375,6 +382,43 @@ void App::updateAutoAssembly()
     }
 
     autoAssembling_ = false;
+}
+
+void App::startDisassembly()
+{
+    if (autoAssembling_ || dragger_.isGrabbing() || !assemblyAnimations_.empty()) {
+        return;
+    }
+
+    // 분해도 표시 중에도 화면에 보이는 위치에서 애니메이션을 시작한다.
+    const auto startTransforms = explodedDisplayTransforms();
+    const auto slots = assembly_.slots();
+
+    assemblySettings_.explodedAmount = 0.0f;
+    selected_.reset();
+    candidateSlot_.reset();
+
+    assembly_.setSlots(slots);
+
+    assemblyAnimations_.clear();
+    assemblyElapsedSeconds_ = 0.0f;
+
+    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+        Exhibit& exhibit = exhibits_[i];
+
+        const bool isAssemblyPart =
+            std::any_of(slots.begin(), slots.end(), [&exhibit](const AssemblySlot& slot) {
+                return slot.partId == exhibit.id || slot.parentId == exhibit.id;
+            });
+
+        if (!isAssemblyPart) {
+            continue;
+        }
+
+        assemblyAnimations_.push_back(AssemblyAnimation{i, startTransforms[i], initialExhibitTransforms_[i]});
+
+        exhibit.transform = startTransforms[i];
+    }
 }
 
 std::optional<std::size_t> App::findAssemblyCandidate(const Ray& ray) const
@@ -687,14 +731,16 @@ void App::drawUi()
 
     if (assemblySettings_.autoAssembleRequested) {
         startAutoAssembly();
-        assemblySettings_.autoAssembleRequested = false;
+    } else if (assemblySettings_.disassembleAllRequested) {
+        startDisassembly();
     }
 
-    if (autoAssembling_) {
+    assemblySettings_.autoAssembleRequested = false;
+    assemblySettings_.disassembleAllRequested = false;
+
+    if (autoAssembling_ || !assemblyAnimations_.empty()) {
         assemblySettings_.explodedAmount = 0.0f;
     }
-
-    assemblySettings_.disassembleAllRequested = false;
 }
 
 Ray App::cursorRay(const InputState& input) const

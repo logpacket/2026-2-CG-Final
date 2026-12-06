@@ -48,6 +48,7 @@ private:
 
     void startAutoAssembly();
     void updateAutoAssembly();
+    void startDisassembly();
 
     void render();
     void drawUi();
@@ -67,6 +68,7 @@ private:
     Renderer renderer_;
     Mesh floor_;
     std::vector<Exhibit> exhibits_;
+    std::vector<Transform> initialExhibitTransforms_;
 
     OrbitCamera orbitCamera_;
     bool orbiting_ = false;
