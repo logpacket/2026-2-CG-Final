@@ -1,6 +1,5 @@
 #include "app/App.h"
 
-#include "core/geometry/Primitives.h"
 #include "engine/gfx/GlCheck.h"
 #include "engine/gfx/Material.h"
 #include "engine/scene/Camera.h"
@@ -16,16 +15,6 @@ namespace {
 constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
 constexpr const char* kWindowTitle = "Interactive 3D Virtual Exhibition";
-constexpr float kFloorSizeMeters = 24.0f;
-
-Material floorMaterial()
-{
-    Material material;
-    material.baseColor = glm::vec3(0.20f, 0.21f, 0.23f);
-    material.metallic = 0.0f;
-    material.roughness = 0.9f;
-    return material;
-}
 
 constexpr glm::vec3 kSelectedColor{1.0f, 0.85f, 0.4f};
 constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};
@@ -46,8 +35,7 @@ Material highlighted(Material material, const glm::vec3& color)
 
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
-      floor_(makePlane(kFloorSizeMeters)), exhibits_(exhibitSpecs()),
-      partInteraction_(kFloorSizeMeters * 0.5f)
+      exhibits_(exhibitSpecs(), room_.partsStandTopMeters()), lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
 }
@@ -100,10 +88,10 @@ void App::render()
 {
     renderer_.beginFrame(cameraController_.camera(), lighting_, window_.framebufferSize(),
                          settings_.clearColor);
-    renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
+    room_.draw(renderer_);
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
-        const Exhibit& exhibit = exhibits_[i];
-        renderer_.draw(exhibit.mesh, displayMaterial(i), exhibit.transform.matrix());
+        const SceneObject& exhibit = exhibits_[i];
+        renderer_.draw(*exhibit.mesh, displayMaterial(i), exhibit.transform.matrix());
     }
     renderer_.endFrame();
     VE_GL_CHECK();

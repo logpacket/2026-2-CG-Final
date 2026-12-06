@@ -1,8 +1,8 @@
 #include "exhibition/exhibits/PartInteraction.h"
 
-#include <glm/common.hpp>
+#include "exhibition/room/ExhibitionRoom.h"
 
-PartInteraction::PartInteraction(float floorHalfSizeMeters) : floorHalfSizeMeters_(floorHalfSizeMeters) {}
+#include <glm/vec3.hpp>
 
 void PartInteraction::update(const InputState& input, const Ray& cursorRay, ExhibitSet& exhibits,
                              bool avoidOverlap)
@@ -21,7 +21,7 @@ void PartInteraction::update(const InputState& input, const Ray& cursorRay, Exhi
     if (!target.has_value()) {
         return;
     }
-    const MoveOutcome outcome = exhibits.moveTo(*selected_, clampToFloor(*target), avoidOverlap);
+    const MoveOutcome outcome = exhibits.moveTo(*selected_, clampToRoomFloor(*target), avoidOverlap);
     isBlocked_ = outcome != MoveOutcome::Reached;
 }
 
@@ -35,10 +35,4 @@ void PartInteraction::grabUnderCursor(const Ray& cursorRay, const ExhibitSet& ex
     }
     selected_ = hit->index;
     dragger_.grab(cursorRay.at(hit->distance), exhibits[hit->index].transform.position);
-}
-
-glm::vec3 PartInteraction::clampToFloor(const glm::vec3& position) const
-{
-    return {glm::clamp(position.x, -floorHalfSizeMeters_, floorHalfSizeMeters_), position.y,
-            glm::clamp(position.z, -floorHalfSizeMeters_, floorHalfSizeMeters_)};
 }

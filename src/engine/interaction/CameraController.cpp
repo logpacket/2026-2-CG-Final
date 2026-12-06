@@ -4,7 +4,7 @@
 
 namespace {
 
-constexpr glm::vec3 kInitialEyePosition{0.0f, 1.7f, 11.0f};
+constexpr glm::vec3 kInitialEyePosition{0.0f, 7.5f, 58.0f};
 constexpr float kInitialEyeYawRadians = 0.0f;
 constexpr float kInitialEyePitchRadians = -0.12f;
 constexpr float kLookRadiansPerPixel = 0.003f;

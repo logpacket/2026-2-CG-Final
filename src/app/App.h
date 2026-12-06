@@ -5,7 +5,6 @@
 #include "core/InputState.h"
 #include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
-#include "engine/gfx/Mesh.h"
 #include "engine/interaction/CameraController.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
@@ -13,6 +12,7 @@
 #include "engine/render/Renderer.h"
 #include "exhibition/exhibits/ExhibitSet.h"
 #include "exhibition/exhibits/PartInteraction.h"
+#include "exhibition/room/ExhibitionRoom.h"
 #include "exhibition/ui/DebugPanel.h"
 
 #include <glm/vec2.hpp>
@@ -43,12 +43,12 @@ private:
     ImGuiLayer imgui_;
     FrameTimer timer_;
     Renderer renderer_;
-    Mesh floor_;
-    ExhibitSet exhibits_;
+    ExhibitionRoom room_;
+    ExhibitSet exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
 
     CameraController cameraController_;
     PartInteraction partInteraction_;
-    Lighting lighting_;
+    Lighting lighting_;  // room_ 보다 아래에 둔다: 전시관 조명을 room_ 에서 받는다
 
     ui::DebugPanelSettings settings_;
     bool showUi_ = true;

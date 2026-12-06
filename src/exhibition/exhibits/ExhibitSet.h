@@ -1,11 +1,11 @@
-// 불러온 전시 부품 전체. 부품을 바닥에 놓고, 광선으로 고르고, 서로 겹치지 않게 옮긴다.
+// 불러온 전시 부품 전체. 부품을 받침대 위에 놓고, 광선으로 고르고, 서로 겹치지 않게 옮긴다.
 #pragma once
 
 #include "core/geometry/Bvh.h"
 #include "core/math/Ray.h"
-#include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/interaction/MoveResolver.h"
+#include "engine/scene/SceneObject.h"
 #include "engine/scene/Transform.h"
 #include "exhibition/exhibits/Exhibits.h"
 
@@ -15,24 +15,18 @@
 #include <optional>
 #include <vector>
 
-struct Exhibit {
-    Mesh mesh;
-    Bvh bvh;
-    Material material;
-    Transform transform;
-};
-
 struct ExhibitHit {
     std::size_t index = 0;
     float distance = 0.0f;
 };
 
+// 주의: objects_[i].mesh 가 meshes_[i] 를 가리키므로 meshes_ 에 원소를 더 넣거나 빼지 않는다.
 class ExhibitSet {
 public:
-    explicit ExhibitSet(const std::vector<ExhibitSpec>& specs);
+    ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightMeters);
 
-    std::size_t size() const { return exhibits_.size(); }
-    const Exhibit& operator[](std::size_t index) const { return exhibits_[index]; }
+    std::size_t size() const { return objects_.size(); }
+    const SceneObject& operator[](std::size_t index) const { return objects_[index]; }
 
     std::optional<ExhibitHit> pick(const Ray& rayWorld) const;
 
@@ -41,5 +35,7 @@ public:
 private:
     bool collidesWithOthers(std::size_t index, const Transform& candidate) const;
 
-    std::vector<Exhibit> exhibits_;
+    std::vector<Mesh> meshes_;
+    std::vector<Bvh> bvhs_;
+    std::vector<SceneObject> objects_;
 };

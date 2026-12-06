@@ -12,6 +12,9 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include <string>
+#include <vector>
+
 // 확장: 그림자(A 담당)는 pbr.frag 의 directLight() 결과에 가시성을 곱하는 식으로 넣는다.
 //       그림자 맵과 광원 행렬 uniform 은 beginFrame 에서 넘긴다.
 class Renderer {
@@ -24,6 +27,20 @@ public:
     void endFrame();
 
 private:
+    // uLocalLights[i] 의 각 멤버 uniform 이름. 매 프레임 문자열을 만들지 않도록 미리 만들어 둔다.
+    struct LocalLightUniforms {
+        std::string position;
+        std::string direction;
+        std::string color;
+        std::string range;
+        std::string cosInner;
+        std::string cosOuter;
+        std::string sourceRadius;
+    };
+
+    void setLocalLights(const std::vector<LocalLight>& lights);
+
     Shader shader_;
+    std::vector<LocalLightUniforms> localLightUniforms_;
     bool inFrame_ = false;
 };
