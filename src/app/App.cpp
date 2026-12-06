@@ -26,8 +26,13 @@ Material floorMaterial()
     return material;
 }
 
-constexpr float kOrbitRadiansPerPixel = 0.005f;
-constexpr float kPanSpeedPerDistance = 0.5f;
+// 1인칭: 바닥 앞쪽 가장자리에서 사람 눈높이로 부품들을 바라보며 시작한다.
+constexpr glm::vec3 kInitialEyePosition{0.0f, 1.7f, 11.0f};
+constexpr float kInitialEyeYawRadians = 0.0f;       // -Z 쪽(부품들)을 본다
+constexpr float kInitialEyePitchRadians = -0.12f;   // 살짝 내려다본다
+constexpr float kLookRadiansPerPixel = 0.003f;
+constexpr float kWalkMetersPerSecond = 4.0f;
+constexpr float kRunMultiplier = 3.0f;              // Shift 를 누르면 이만큼 빨라진다
 
 constexpr glm::vec3 kHighlightColor{1.0f, 0.85f, 0.4f};
 constexpr float kHighlightAmount = 0.45f;
@@ -54,7 +59,8 @@ Material highlighted(Material material)
 
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
-      floor_(makePlane(kFloorSizeMeters)), exhibits_(loadExhibits(exhibitSpecs()))
+      floor_(makePlane(kFloorSizeMeters)), exhibits_(loadExhibits(exhibitSpecs())),
+      firstPersonCamera_(kInitialEyePosition, kInitialEyeYawRadians, kInitialEyePitchRadians)
 {
     settings_.vsync = window_.isVSync();
 }
@@ -106,23 +112,21 @@ void App::handleKeys()
 void App::updateCamera(const InputState& input)
 {
     if (!imgui_.wantsKeyboard()) {
-        const float panMeters = kPanSpeedPerDistance * orbitCamera_.distanceMeters() * timer_.deltaSeconds();
-        const glm::vec2 panAxes(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A),
-                                keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
-        orbitCamera_.pan(panAxes, panMeters);
+        const bool running = window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
+        const float meters = kWalkMetersPerSecond * (running ? kRunMultiplier : 1.0f) * timer_.deltaSeconds();
+        const glm::vec2 moveAxes(keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S));
+        firstPersonCamera_.move(moveAxes, meters);
     }
+    // 오른쪽 버튼을 누른 채 커서를 움직이면 고개를 돌린다 (오른쪽으로 밀면 오른쪽, 위로 밀면 위를 본다)
     if (input.rightButton.pressed && !imgui_.wantsMouse()) {
-        orbiting_ = true;
+        turning_ = true;
     }
     if (!input.rightButton.down) {
-        orbiting_ = false;
+        turning_ = false;
     }
-    if (orbiting_) {
-        orbitCamera_.orbit(-input.cursorDeltaWindow.x * kOrbitRadiansPerPixel,
-                           input.cursorDeltaWindow.y * kOrbitRadiansPerPixel);
-    }
-    if (!imgui_.wantsMouse()) {
-        orbitCamera_.zoom(input.scrollSteps);
+    if (turning_) {
+        firstPersonCamera_.look(-input.cursorDeltaWindow.x * kLookRadiansPerPixel,
+                                -input.cursorDeltaWindow.y * kLookRadiansPerPixel);
     }
 }
 
@@ -158,7 +162,7 @@ void App::grabUnderCursor(const InputState& input)
 
 void App::render()
 {
-    renderer_.beginFrame(orbitCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
+    renderer_.beginFrame(firstPersonCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
     renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
@@ -187,8 +191,7 @@ void App::drawUi()
 
 Ray App::cursorRay(const InputState& input) const
 {
-    const glm::mat4 viewProjection =
-        orbitCamera_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
+    const glm::mat4 viewProjection = firstPersonCamera_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
     const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
 }
