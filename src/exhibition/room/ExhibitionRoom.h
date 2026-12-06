@@ -4,12 +4,14 @@
 
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
+#include "engine/gfx/Texture.h"
 #include "engine/render/Renderer.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <cstddef>
+#include <optional>
 #include <string>
 
 constexpr std::size_t kPartsStandCount = 11;
@@ -29,9 +31,9 @@ float partsStandYawRadians(std::size_t index);
 // 바닥 위 위치를 전시관 바닥(반지름 kRoomFloorRadiusMeters 인 원) 안으로 끌어온다. y 는 그대로 둔다.
 glm::vec3 clampToRoomFloor(const glm::vec3& position);
 
-// 주의: 세 모델은 모두 가장 낮은 점이 바닥(y = 0)에 오도록 올려서 그린다.
-//       exhibitionStage.obj 는 면이 안쪽을 향하게 만들어져 있어서, 전시관 안에서 보이는 바닥이 모델의 맨 아래 면이다.
-//       그래서 맨 아래 면을 y = 0 에 맞추면 부품 배치 기준인 바닥 높이 0 과 일치한다.
+// 주의: 받침대 두 모델은 가장 낮은 점이 바닥(y = 0)에 오도록 놓는다.
+//       전시관(exhibitionStage) 은 바닥판에 두께가 있으므로, 맨 아래 점이 아니라 바닥판 윗면을 y = 0 에 맞춘다.
+//       바닥판 윗면은 모델에서 찾는다 (아래쪽 절반에서 위를 향한 면 중 가장 높은 면). 모델을 다시 내보내도 따라간다.
 class ExhibitionRoom {
 public:
     ExhibitionRoom();
@@ -49,11 +51,18 @@ private:
         float heightMeters = 0.0f;
     };
 
-    static Piece loadPiece(const std::string& objPath);
+    // 모델의 어느 높이를 바닥(y = 0)에 맞출지
+    enum class Base {
+        LowestPoint,   // 가장 낮은 점 (받침대)
+        FloorSurface,  // 바닥판 윗면 (전시관)
+    };
+
+    static Piece loadPiece(const std::string& objPath, Base base);
     static void drawPiece(Renderer& renderer, const Piece& piece, const Material& material,
                           const glm::vec2& floorPositionXZ, float yawRadians);
 
     Piece stage_;
     Piece engineStand_;
     Piece partsStand_;
+    std::optional<Texture> woodTexture_;  // 받침대 나뭇결. 파일을 못 읽으면 비어 있고 색만으로 그린다
 };

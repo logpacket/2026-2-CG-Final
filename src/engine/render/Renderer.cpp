@@ -2,6 +2,7 @@
 
 #include "core/AssetPath.h"
 #include "engine/gfx/GlCheck.h"
+#include "engine/gfx/Texture.h"
 
 #include <glad/glad.h>
 #include <glm/exponential.hpp>
@@ -12,6 +13,7 @@
 namespace {
 
 constexpr float kGamma = 2.2f;
+constexpr int kBaseColorMapUnit = 0;
 
 glm::vec3 srgbToLinear(const glm::vec3& color)
 {
@@ -49,6 +51,7 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
     shader_.setVec3("uAmbientSkyColor", srgbToLinear(lighting.ambientSkyColor));
     shader_.setVec3("uAmbientGroundColor", srgbToLinear(lighting.ambientGroundColor));
     shader_.setFloat("uExposure", lighting.exposure);
+    shader_.setInt("uBaseColorMap", kBaseColorMapUnit);
 }
 
 void Renderer::draw(const Mesh& mesh, const Material& material, const glm::mat4& model)
@@ -59,6 +62,13 @@ void Renderer::draw(const Mesh& mesh, const Material& material, const glm::mat4&
     shader_.setVec3("uBaseColor", srgbToLinear(material.baseColor));
     shader_.setFloat("uMetallic", material.metallic);
     shader_.setFloat("uRoughness", material.roughness);
+    const bool hasBaseColorMap = material.baseColorMap != nullptr;
+    shader_.setInt("uHasBaseColorMap", hasBaseColorMap ? 1 : 0);
+    if (hasBaseColorMap) {
+        material.baseColorMap->bind(kBaseColorMapUnit);
+        shader_.setFloat("uBaseColorMapStrength", material.baseColorMapStrength);
+        shader_.setFloat("uBaseColorMapMeters", material.baseColorMapMeters);
+    }
     mesh.draw();
 }
 

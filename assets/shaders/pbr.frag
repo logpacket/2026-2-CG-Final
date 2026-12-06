@@ -3,11 +3,14 @@
 // PBR(metallic-roughness) 셰이딩.
 //   직접광  : Cook-Torrance BRDF = D(GGX) · F(Schlick) · G(Smith) / (4 (N·V)(N·L)) + 램버트 확산
 //   앰비언트: 반구(하늘·바닥) 조명. 확산은 노멀 방향, 반사는 반사 방향의 색을 쓴다
+//   텍스처  : (있으면) 색 텍스처를 물체 공간에서 트라이플래너로 투영해 baseColor 와 섞는다
 //   출력    : 노출 → ACES 톤 매핑 → 감마 2.2
 // 입력 색(uBaseColor, 조명 색)은 모두 선형 공간이다. sRGB → 선형 변환은 렌더러가 한다.
 
 in vec3 vPositionWorld;
 in vec3 vNormalWorld;
+in vec3 vPositionObject;
+in vec3 vNormalObject;
 
 uniform vec3 uCameraPositionWorld;
 uniform vec3 uLightDirectionWorld;  // 빛이 나아가는 방향
@@ -20,6 +23,11 @@ uniform vec3 uBaseColor;
 uniform float uMetallic;
 uniform float uRoughness;
 
+uniform sampler2D uBaseColorMap;     // sRGB 텍스처라 읽으면 선형 색이 나온다
+uniform int uHasBaseColorMap;        // 0 이면 텍스처를 쓰지 않는다
+uniform float uBaseColorMapStrength;
+uniform float uBaseColorMapMeters;
+
 out vec4 outColor;
 
 const float kPi = 3.14159265;
@@ -28,6 +36,25 @@ const float kMinRoughness = 0.045;  // 0 이면 하이라이트가 한 점으로
 const float kMinDot = 1e-4;         // 0 으로 나누기 방지
 const vec3 kDielectricF0 = vec3(0.04);  // 비금속은 정면에서 약 4% 만 반사한다
 const float kSharpestHorizon = 0.03;    // 매끈한 금속에 비치는 지평선의 번짐 폭
+const float kTriplanarSharpness = 4.0;  // 클수록 세 투영 방향이 섞이는 경계가 좁다
+const float kGrainRoughness = 0.25;     // 텍스처의 어두운 줄(나뭇결)에 더하는 거칠기
+const float kGrainDarkLuminance = 0.06; // 이보다 어두운 텍스처 부분을 나뭇결 줄로 본다 (선형 밝기, 나무 텍스처 하위 30% 정도)
+
+// ---------------------------------------------------------------- 텍스처
+
+// 트라이플래너 투영: 물체 공간에서 x·y·z 세 방향으로 텍스처를 비추고, 면이 향한 방향의 비율만큼 섞는다.
+// 옆면(x, z 방향)은 텍스처의 가로(u)를 위아래(y)에 맞춰 나뭇결이 세로로 흐르게 한다.
+vec3 sampleTriplanar(vec3 position, vec3 normal)
+{
+    vec3 weights = pow(abs(normal), vec3(kTriplanarSharpness));
+    weights /= max(weights.x + weights.y + weights.z, kMinDot);
+    // + 0.5: 물체 원점을 텍스처 한 장의 가운데에 둔다. 거울 반복의 이음매가 물체 한가운데를 지나지 않게 한다.
+    vec3 p = position / uBaseColorMapMeters + 0.5;
+    vec3 alongX = texture(uBaseColorMap, p.yz).rgb;
+    vec3 alongY = texture(uBaseColorMap, p.xz).rgb;
+    vec3 alongZ = texture(uBaseColorMap, p.yx).rgb;
+    return alongX * weights.x + alongY * weights.y + alongZ * weights.z;
+}
 
 // ---------------------------------------------------------------- BRDF
 
@@ -122,8 +149,17 @@ void main()
     vec3 v = normalize(uCameraPositionWorld - vPositionWorld);
     float nDotV = max(dot(n, v), kMinDot);
 
-    float roughness = clamp(uRoughness, kMinRoughness, 1.0);
+    float roughness = uRoughness;
     vec3 albedo = uBaseColor;
+    if (uHasBaseColorMap != 0) {
+        vec3 mapColor = sampleTriplanar(vPositionObject, normalize(vNormalObject));
+        albedo = mix(uBaseColor, mapColor, uBaseColorMapStrength);
+        // 나뭇결의 어두운 줄은 조금 더 거칠게 해서 결 사이로 광택이 갈라져 보이게 한다.
+        float luminance = dot(mapColor, vec3(0.2126, 0.7152, 0.0722));
+        float grain = 1.0 - smoothstep(0.0, kGrainDarkLuminance, luminance);
+        roughness += kGrainRoughness * grain * uBaseColorMapStrength;
+    }
+    roughness = clamp(roughness, kMinRoughness, 1.0);
 
     vec3 f0 = mix(kDielectricF0, albedo, uMetallic);
 
