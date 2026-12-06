@@ -5,7 +5,11 @@
 
 #include <glm/vec3.hpp>
 
+#include <cstddef>
+#include <map>
+#include <optional>
 #include <string>
+#include <vector>
 
 using PartId = std::string;
 
@@ -14,4 +18,30 @@ struct AssemblySlot {
     PartId parentId;
     Transform localTransform{};
     glm::vec3 explodeDirection{0.0f, 1.0f, 0.0f};
+};
+
+class Assembly {
+public:
+    void setSlots(const std::vector<AssemblySlot>& slots);
+
+    const std::vector<AssemblySlot>& slots() const;
+
+    bool isAttached(const PartId& partId) const;
+    bool isSlotOccupied(std::size_t slotIndex) const;
+
+    std::optional<std::size_t> attachedSlot(const PartId& partId) const;
+
+    [[nodiscard]] bool attach(const PartId& partId, std::size_t slotIndex);
+    [[nodiscard]] bool detach(const PartId& partId);
+
+    PartId rootOf(const PartId& partId) const;
+
+    std::vector<PartId> membersOf(const PartId& partId) const;
+
+    std::optional<Transform> worldTransform(const PartId& partId,
+                                            const std::map<PartId, Transform>& transforms) const;
+
+private:
+    std::vector<AssemblySlot> slots_;
+    std::map<PartId, std::size_t> attachments_;
 };
