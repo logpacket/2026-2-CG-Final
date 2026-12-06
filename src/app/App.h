@@ -4,18 +4,20 @@
 #include "core/FrameTimer.h"
 #include "core/InputState.h"
 #include "core/math/Ray.h"
-#include "engine/interaction/PartDragger.h"
+#include "engine/gfx/Material.h"
+#include "engine/interaction/CameraController.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
 #include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
-#include "engine/scene/FirstPersonCamera.h"
-#include "exhibition/exhibits/Exhibits.h"
+#include "exhibition/exhibits/ExhibitSet.h"
+#include "exhibition/exhibits/PartInteraction.h"
 #include "exhibition/room/ExhibitionRoom.h"
 #include "exhibition/ui/DebugPanel.h"
 
+#include <glm/vec2.hpp>
+
 #include <cstddef>
-#include <optional>
 
 // 확장: 카메라, 렌더러, 씬 같은 시스템은 멤버로 추가하고 run() 의 각 단계에서 호출한다.
 // 주의: 멤버는 선언의 역순으로 소멸한다. GL 리소스를 가진 멤버는 반드시 window_ 보다 아래에 선언해야
@@ -28,26 +30,24 @@ public:
 private:
     void update();
     void handleKeys();
-    void updateCamera(const InputState& input);
-    void updateDrag(const InputState& input);
-    void grabUnderCursor(const InputState& input);
     void render();
     void drawUi();
 
+    InputState sceneInput() const;
+    glm::vec2 moveAxes() const;
+    bool isRunning() const;
     Ray cursorRay(const InputState& input) const;
+    Material displayMaterial(std::size_t index) const;
 
     Window window_;
     ImGuiLayer imgui_;
     FrameTimer timer_;
     Renderer renderer_;
     ExhibitionRoom room_;
-    Exhibits exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
+    ExhibitSet exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
 
-    FirstPersonCamera firstPersonCamera_;
-    bool turning_ = false;  // 오른쪽 버튼을 누른 채 고개를 돌리는 중
-    PartDragger dragger_;
-    std::optional<std::size_t> selected_;
-
+    CameraController cameraController_;
+    PartInteraction partInteraction_;
     Lighting lighting_;  // room_ 보다 아래에 둔다: 전시관 조명을 room_ 에서 받는다
 
     ui::DebugPanelSettings settings_;

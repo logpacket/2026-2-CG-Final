@@ -18,6 +18,7 @@ struct Aabb {
     void expand(const glm::vec3& point);
 
     bool isEmpty() const;
+    bool overlaps(const Aabb& other) const;
     glm::vec3 center() const;
     glm::vec3 size() const;
 

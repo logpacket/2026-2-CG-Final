@@ -1,0 +1,36 @@
+#include "engine/interaction/CameraController.h"
+
+#include <glm/vec3.hpp>
+
+namespace {
+
+constexpr glm::vec3 kInitialEyePosition{0.0f, 7.5f, 58.0f};
+constexpr float kInitialEyeYawRadians = 0.0f;
+constexpr float kInitialEyePitchRadians = -0.12f;
+constexpr float kLookRadiansPerPixel = 0.003f;
+constexpr float kWalkMetersPerSecond = 4.0f;
+constexpr float kRunMultiplier = 3.0f;
+
+}  // namespace
+
+CameraController::CameraController()
+    : firstPerson_(kInitialEyePosition, kInitialEyeYawRadians, kInitialEyePitchRadians)
+{}
+
+void CameraController::update(const InputState& input, const glm::vec2& moveAxes, bool isRunning,
+                              float deltaSeconds)
+{
+    const float meters = kWalkMetersPerSecond * (isRunning ? kRunMultiplier : 1.0f) * deltaSeconds;
+    firstPerson_.move(moveAxes, meters);
+
+    if (input.rightButton.pressed) {
+        isTurning_ = true;
+    }
+    if (!input.rightButton.down) {
+        isTurning_ = false;
+    }
+    if (isTurning_) {
+        firstPerson_.look(-input.cursorDeltaWindow.x * kLookRadiansPerPixel,
+                          -input.cursorDeltaWindow.y * kLookRadiansPerPixel);
+    }
+}

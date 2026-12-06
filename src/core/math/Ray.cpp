@@ -15,6 +15,11 @@ constexpr int kAxisCount = 3;
 
 }  // namespace
 
+Ray Ray::transformed(const glm::mat4& matrix) const
+{
+    return {glm::vec3(matrix * glm::vec4(origin, 1.0f)), glm::vec3(matrix * glm::vec4(direction, 0.0f))};
+}
+
 glm::vec2 windowToNdc(const glm::vec2& pointWindow, const glm::vec2& windowSize)
 {
     if (windowSize.x <= 0.0f || windowSize.y <= 0.0f) {
@@ -32,7 +37,7 @@ Ray rayThroughNdc(const glm::vec2& ndc, const glm::mat4& inverseViewProjection)
     return {nearWorld, glm::normalize(farWorld - nearWorld)};
 }
 
-std::optional<float> intersect(const Ray& ray, const Aabb& box)
+std::optional<float> raycast(const Ray& ray, const Aabb& box)
 {
     if (box.isEmpty()) {
         return std::nullopt;
@@ -62,7 +67,7 @@ std::optional<float> intersect(const Ray& ray, const Aabb& box)
     return tEnter;
 }
 
-std::optional<float> intersectHorizontalPlane(const Ray& ray, float y)
+std::optional<float> raycastHorizontalPlane(const Ray& ray, float y)
 {
     if (std::abs(ray.direction.y) < kParallelEpsilon) {
         return std::nullopt;

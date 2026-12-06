@@ -2,6 +2,7 @@
 // 그 둘레를 원형으로 두른 부품 받침대(partsStand) 11개.
 #pragma once
 
+#include "core/geometry/Bvh.h"
 #include "core/geometry/MeshData.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/gfx/Texture.h"
@@ -43,11 +44,17 @@ public:
     // 물체들이 자기 멤버(Mesh, 나무 텍스처)를 포인터로 가리키므로 복사·이동하지 않는다.
     ExhibitionRoom(const ExhibitionRoom&) = delete;
     ExhibitionRoom& operator=(const ExhibitionRoom&) = delete;
+    ExhibitionRoom(ExhibitionRoom&&) = delete;
+    ExhibitionRoom& operator=(ExhibitionRoom&&) = delete;
+    ~ExhibitionRoom() = default;
 
     void draw(Renderer& renderer) const;
 
     // 부품 받침대 윗면의 높이(바닥 기준). 부품은 이 높이 위에 놓는다.
     float partsStandTopMeters() const;
+
+    // 부품이 부딪히는 물체: 전시관(바닥·벽), 엔진 받침대, 부품 받침대
+    std::vector<const SceneObject*> solidObjects() const;
 
     // 실내 전시관 조명. 받침대마다 위에서 비추는 스포트라이트, 천장 조명(아래로 넓게 퍼지는 스포트라이트),
     // 약하게 줄인 방향광·앰비언트로 이루어진다. 광원 높이는 전시관 모델 높이에서 정하므로 모델이 바뀌어도 따라간다.
@@ -62,6 +69,9 @@ private:
     Mesh stageMesh_;
     Mesh engineStandMesh_;
     Mesh partsStandMesh_;
+    Bvh stageBvh_;
+    Bvh engineStandBvh_;
+    Bvh partsStandBvh_;
     std::optional<Texture> woodTexture_;  // 받침대 나뭇결. 파일을 못 읽으면 비어 있고 색만으로 그린다
 
     SceneObject stage_;

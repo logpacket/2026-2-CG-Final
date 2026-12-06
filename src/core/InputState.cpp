@@ -8,3 +8,11 @@ ButtonState nextButtonState(const ButtonState& previous, bool isDown)
     next.released = !isDown && previous.down;
     return next;
 }
+
+InputState withoutNewMouseInput(InputState input)
+{
+    input.leftButton.pressed = false;
+    input.rightButton.pressed = false;
+    input.scrollSteps = 0.0f;
+    return input;
+}

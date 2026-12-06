@@ -18,3 +18,5 @@ struct InputState {
 };
 
 ButtonState nextButtonState(const ButtonState& previous, bool isDown);
+
+InputState withoutNewMouseInput(InputState input);
