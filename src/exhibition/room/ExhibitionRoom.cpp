@@ -155,12 +155,13 @@ LocalLight ceilingLight(const glm::vec2& positionXZ, float heightMeters)
 }
 
 // 모델을 바닥 위 (x, z) 에 y축으로 yawRadians 만큼 돌려 세운다. 가장 낮은 점이 y = 0 에 온다.
-SceneObject placedObject(const Mesh& mesh, const Aabb& localBounds, const Material& material,
+SceneObject placedObject(const Mesh& mesh, const Bvh& bvh, const Material& material,
                          const glm::vec2& floorPositionXZ, float yawRadians)
 {
     Transform rotated;
     rotated.rotation = glm::angleAxis(yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
-    return {&mesh, localBounds, material, placedOnFloor(rotated, localBounds, floorPositionXZ)};
+    const Aabb localBounds = bvh.bounds();
+    return {&mesh, &bvh, localBounds, material, placedOnFloor(rotated, localBounds, floorPositionXZ)};
 }
 
 // 물체 윗면의 높이 (월드 공간)
@@ -207,6 +208,7 @@ ExhibitionRoom::ExhibitionRoom()
 ExhibitionRoom::ExhibitionRoom(const MeshData& stageData, const MeshData& engineStandData,
                                const MeshData& partsStandData)
     : stageMesh_(stageData), engineStandMesh_(engineStandData), partsStandMesh_(partsStandData),
+      stageBvh_(stageData), engineStandBvh_(engineStandData), partsStandBvh_(partsStandData),
       woodTexture_(loadTextureOrNone(kWoodTexturePath))
 {
     const Texture* wood = woodTexture_ ? &*woodTexture_ : nullptr;
@@ -217,18 +219,26 @@ ExhibitionRoom::ExhibitionRoom(const MeshData& stageData, const MeshData& engine
 
     // 전시관: 가장 낮은 점을 바닥에 세운 뒤, 바닥판 두께만큼 내려 바닥판 윗면을 y = 0 에 맞춘다.
     const Aabb stageBounds = computeBounds(stageData);
-    stage_ = placedObject(stageMesh_, stageBounds, kStageMaterial, glm::vec2(0.0f), 0.0f);
+    stage_ = placedObject(stageMesh_, stageBvh_, kStageMaterial, glm::vec2(0.0f), 0.0f);
     stage_.transform.position.y -= floorSurfaceHeight(stageData, stageBounds) - stageBounds.min.y;
 
     engineStand_ =
-        placedObject(engineStandMesh_, computeBounds(engineStandData), engineStandMaterial, glm::vec2(0.0f), 0.0f);
+        placedObject(engineStandMesh_, engineStandBvh_, engineStandMaterial, glm::vec2(0.0f), 0.0f);
 
-    const Aabb partsStandBounds = computeBounds(partsStandData);
     partsStands_.reserve(kPartsStandCount);
     for (std::size_t i = 0; i < kPartsStandCount; ++i) {
-        partsStands_.push_back(placedObject(partsStandMesh_, partsStandBounds, partsStandMaterial,
+        partsStands_.push_back(placedObject(partsStandMesh_, partsStandBvh_, partsStandMaterial,
                                             partsStandPositionXZ(i), partsStandYawRadians(i)));
     }
+}
+
+std::vector<const SceneObject*> ExhibitionRoom::solidObjects() const
+{
+    std::vector<const SceneObject*> objects{&stage_, &engineStand_};
+    for (const SceneObject& partsStand : partsStands_) {
+        objects.push_back(&partsStand);
+    }
+    return objects;
 }
 
 float ExhibitionRoom::partsStandTopMeters() const

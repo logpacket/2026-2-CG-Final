@@ -35,7 +35,8 @@ Material highlighted(Material material, const glm::vec3& color)
 
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
-      exhibits_(exhibitSpecs(), room_.partsStandTopMeters()), lighting_(room_.lighting())
+      exhibits_(exhibitSpecs(), room_.partsStandTopMeters(), room_.solidObjects()),
+      lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
 }

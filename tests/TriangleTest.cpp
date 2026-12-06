@@ -57,3 +57,22 @@ TEST_CASE(coplanarTrianglesUseInPlaneAxes)
                                     glm::vec3(0.8f, 1.5f, 0.0f)};
     CHECK(!kFloorTriangle.overlaps(beyondHypotenuse));
 }
+
+TEST_CASE(triangleBoxOverlapUsesTrianglePlaneNotJustBounds)
+{
+    Aabb box;
+    box.expand(glm::vec3(-0.5f));
+    box.expand(glm::vec3(0.5f));
+    const Triangle crossing{glm::vec3(-2.0f, 0.0f, -2.0f), glm::vec3(2.0f, 0.0f, -2.0f),
+                            glm::vec3(0.0f, 0.0f, 2.0f)};
+    CHECK(crossing.overlaps(box));
+
+    const Triangle slantedAway{glm::vec3(-5.0f, 5.0f, -5.0f), glm::vec3(5.0f, -5.0f, -5.0f),
+                               glm::vec3(5.0f, 5.0f, 5.0f)};
+    CHECK(!slantedAway.overlaps(box));
+
+    const Triangle touchingFace{glm::vec3(0.5f, -2.0f, -2.0f), glm::vec3(0.5f, 2.0f, -2.0f),
+                                glm::vec3(0.5f, 0.0f, 2.0f)};
+    CHECK(touchingFace.overlaps(box));
+    CHECK(!touchingFace.overlaps(Aabb{}));
+}

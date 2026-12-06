@@ -46,6 +46,19 @@ bool splitsFirst(const BvhNode& first, const BvhNode& second, const Aabb& second
     return !first.isLeaf() && (second.isLeaf() || volume(first.bounds) >= volume(secondBounds));
 }
 
+// 큰 삼각형은 경계 상자가 커서 상자끼리는 겹쳐도 삼각형은 멀리 있을 수 있다. 그런 쌍을 일찍 버린다.
+bool leafTouchesBox(const std::vector<Triangle>& triangles, const BvhNode& leaf, const glm::mat4* transform,
+                    const Aabb& box)
+{
+    for (std::uint32_t i = 0; i < leaf.triangleCount; ++i) {
+        const Triangle& triangle = triangles[leaf.firstTriangle + i];
+        if ((transform == nullptr ? triangle : triangle.transformed(*transform)).overlaps(box)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 Bvh::Bvh(const MeshData& mesh) : triangles_(trianglesOf(mesh))
@@ -155,6 +168,10 @@ bool Bvh::overlaps(const glm::mat4& worldFromThis, const Bvh& other, const glm::
             if (leavesOverlap(node, other, otherNode, thisFromOther)) {
                 return true;
             }
+        } else if ((otherNode.isLeaf() &&
+                    !leafTouchesBox(other.triangles_, otherNode, &thisFromOther, node.bounds)) ||
+                   (node.isLeaf() && !leafTouchesBox(triangles_, node, nullptr, otherBounds))) {
+            continue;
         } else if (splitsFirst(node, otherNode, otherBounds)) {
             pending.emplace_back(node.firstChild, otherIndex);
             pending.emplace_back(node.firstChild + 1, otherIndex);

@@ -1,4 +1,4 @@
-// 불러온 전시 부품 전체. 부품을 받침대 위에 놓고, 광선으로 고르고, 서로 겹치지 않게 옮긴다.
+// 불러온 전시 부품 전체. 부품을 받침대 위에 놓고, 광선으로 고르고, 다른 물체와 겹치지 않게 옮긴다.
 #pragma once
 
 #include "core/geometry/Bvh.h"
@@ -20,10 +20,12 @@ struct ExhibitHit {
     float distance = 0.0f;
 };
 
-// 주의: objects_[i].mesh 가 meshes_[i] 를 가리키므로 meshes_ 에 원소를 더 넣거나 빼지 않는다.
+// 주의: objects_[i] 가 meshes_[i], bvhs_[i] 를 가리키므로 두 vector 에 원소를 더 넣거나 빼지 않는다.
+//       obstacles 는 이 ExhibitSet 보다 오래 살아 있어야 한다.
 class ExhibitSet {
 public:
-    ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightMeters);
+    ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightMeters,
+               std::vector<const SceneObject*> obstacles);
 
     std::size_t size() const { return objects_.size(); }
     const SceneObject& operator[](std::size_t index) const { return objects_[index]; }
@@ -33,9 +35,10 @@ public:
     MoveOutcome moveTo(std::size_t index, const glm::vec3& target, bool avoidOverlap);
 
 private:
-    bool collidesWithOthers(std::size_t index, const Transform& candidate) const;
+    bool collidesAt(std::size_t index, const glm::vec3& position) const;
 
     std::vector<Mesh> meshes_;
     std::vector<Bvh> bvhs_;
     std::vector<SceneObject> objects_;
+    std::vector<const SceneObject*> obstacles_;
 };

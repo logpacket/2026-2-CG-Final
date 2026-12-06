@@ -1,5 +1,6 @@
 #include "core/math/Triangle.h"
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/vec4.hpp>
 
@@ -39,6 +40,16 @@ bool separates(const glm::vec3& axis, const Triangle& first, const Triangle& sec
 std::array<glm::vec3, 3> edgesOf(const Triangle& triangle)
 {
     return {triangle.b - triangle.a, triangle.c - triangle.b, triangle.a - triangle.c};
+}
+
+bool separatesFromBox(const glm::vec3& axis, const Triangle& centered, const glm::vec3& halfSize)
+{
+    if (glm::dot(axis, axis) < kMinAxisLengthSquared) {
+        return false;
+    }
+    const Interval p = project(centered, axis);
+    const float radius = glm::dot(halfSize, glm::abs(axis));
+    return p.min > radius || p.max < -radius;
 }
 
 }  // namespace
@@ -99,6 +110,36 @@ bool Triangle::overlaps(const Triangle& other) const
         if (separates(glm::cross(normalA, edgesA[i]), first, second) ||
             separates(glm::cross(normalB, edgesB[i]), first, second)) {
             return false;
+        }
+    }
+    return true;
+}
+
+bool Triangle::overlaps(const Aabb& box) const
+{
+    if (box.isEmpty()) {
+        return false;
+    }
+    const glm::vec3 center = box.center();
+    const glm::vec3 halfSize = box.size() * 0.5f;
+    const Triangle centered{a - center, b - center, c - center};
+    const std::array<glm::vec3, 3> boxAxes{glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+                                           glm::vec3(0.0f, 0.0f, 1.0f)};
+    const std::array<glm::vec3, 3> edges = edgesOf(centered);
+
+    for (const glm::vec3& axis : boxAxes) {
+        if (separatesFromBox(axis, centered, halfSize)) {
+            return false;
+        }
+    }
+    if (separatesFromBox(glm::cross(edges[0], edges[1]), centered, halfSize)) {
+        return false;
+    }
+    for (const glm::vec3& axis : boxAxes) {
+        for (const glm::vec3& edge : edges) {
+            if (separatesFromBox(glm::cross(axis, edge), centered, halfSize)) {
+                return false;
+            }
         }
     }
     return true;
