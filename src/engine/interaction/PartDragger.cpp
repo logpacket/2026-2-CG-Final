@@ -17,7 +17,7 @@ std::optional<glm::vec3> PartDragger::dragTo(const Ray& cursorRay) const
     if (!isGrabbing_) {
         return std::nullopt;
     }
-    const std::optional<float> t = intersectHorizontalPlane(cursorRay, grabHeight_);
+    const std::optional<float> t = raycastHorizontalPlane(cursorRay, grabHeight_);
     if (!t.has_value()) {
         return std::nullopt;
     }

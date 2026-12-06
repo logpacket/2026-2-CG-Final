@@ -63,3 +63,22 @@ TEST_CASE(transformedEmptyBoxStaysEmpty)
     const Aabb box;
     CHECK(box.transformed(glm::translate(glm::mat4(1.0f), glm::vec3(5.0f))).isEmpty());
 }
+
+TEST_CASE(overlapsCountsTouchingButNotSeparatedBoxes)
+{
+    Aabb box;
+    box.expand(glm::vec3(0.0f));
+    box.expand(glm::vec3(1.0f));
+
+    Aabb touching;
+    touching.expand(glm::vec3(1.0f, 0.0f, 0.0f));
+    touching.expand(glm::vec3(2.0f, 1.0f, 1.0f));
+
+    Aabb separated;
+    separated.expand(glm::vec3(0.0f, 1.5f, 0.0f));
+    separated.expand(glm::vec3(1.0f, 2.0f, 1.0f));
+
+    CHECK(box.overlaps(touching));
+    CHECK(!box.overlaps(separated));
+    CHECK(!box.overlaps(Aabb{}));
+}

@@ -5,7 +5,7 @@
 
 namespace {
 
-constexpr unsigned int kCornerCount = 8;
+constexpr int kAxisCount = 3;
 
 }  // namespace
 
@@ -18,6 +18,15 @@ void Aabb::expand(const glm::vec3& point)
 bool Aabb::isEmpty() const
 {
     return min.x > max.x || min.y > max.y || min.z > max.z;
+}
+
+bool Aabb::overlaps(const Aabb& other) const
+{
+    if (isEmpty() || other.isEmpty()) {
+        return false;
+    }
+    return min.x <= other.max.x && other.min.x <= max.x && min.y <= other.max.y && other.min.y <= max.y &&
+           min.z <= other.max.z && other.min.z <= max.z;
 }
 
 glm::vec3 Aabb::center() const
@@ -36,11 +45,13 @@ Aabb Aabb::transformed(const glm::mat4& matrix) const
     if (isEmpty()) {
         return result;
     }
-    for (unsigned int i = 0; i < kCornerCount; ++i) {
-        // i 의 비트 0/1/2 가 x/y/z 에서 min 과 max 중 무엇을 고를지 정한다.
-        const glm::vec3 corner((i & 1U) != 0 ? max.x : min.x, (i & 2U) != 0 ? max.y : min.y,
-                               (i & 4U) != 0 ? max.z : min.z);
-        result.expand(glm::vec3(matrix * glm::vec4(corner, 1.0f)));
+    const glm::vec3 centerAfter(matrix * glm::vec4(center(), 1.0f));
+    const glm::vec3 halfSize = size() * 0.5f;
+    glm::vec3 halfSizeAfter(0.0f);
+    for (int column = 0; column < kAxisCount; ++column) {
+        halfSizeAfter += glm::abs(glm::vec3(matrix[column])) * halfSize[column];
     }
+    result.min = centerAfter - halfSizeAfter;
+    result.max = centerAfter + halfSizeAfter;
     return result;
 }

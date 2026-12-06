@@ -1,79 +1,38 @@
 #include "exhibition/exhibits/Exhibits.h"
 
-#include "core/AssetPath.h"
-#include "core/geometry/ObjLoader.h"
-#include "core/geometry/Primitives.h"
 #include "exhibition/exhibits/MaterialPresets.h"
+#include "exhibition/room/ExhibitionRoom.h"
 
-#include <glm/gtc/quaternion.hpp>
-
-#include <cstdio>
-#include <stdexcept>
-#include <utility>
-
-namespace {
-
-constexpr float kFallbackBoxMeters = 1.0f;
-
-MeshData loadMeshOrBox(const std::string& objPath)
-{
-    try {
-        return loadObj(assetPath(objPath));
-    } catch (const std::runtime_error& error) {
-        std::fprintf(stderr, "[Exhibits] %s (drawing a box instead)\n", error.what());
-        return makeBox(glm::vec3(kFallbackBoxMeters));
-    }
-}
-
-}  // namespace
-
-// 첫째 줄(z = 0)은 처음부터 전시하던 부품, 둘째 줄(z = -7)은 나중에모델링한 부품이다.
+#include <cstddef>
+#include <iterator>
+// 부품은 부품 받침대 0 번부터 하나씩 올린다. 0 번은 +Z 쪽(처음 카메라 쪽)이고 위에서 볼 때 반시계 방향으로 이어진다.
 // 모든 부품은 금속이다. 따로 정하지 않은 부품은 kDarkGrayMetal 을 쓴다 (MaterialPresets.h).
 std::vector<ExhibitSpec> exhibitSpecs()
 {
-    constexpr float kFrontRowZ = 0.0f;
-    constexpr float kBackRowZ = -7.0f;
-    return {
-        {"models/gear.obj", kDarkGrayMetal, {-6.2f, kFrontRowZ}, 0.0f, "gear"},
-        {"models/crankshaft.obj", kDarkGrayMetal, {-2.8f, kFrontRowZ}, 0.0f, "crankshaft"},
-        {"models/cylinder_block.obj", kDarkCeramicMetal, {1.0f, kFrontRowZ}, 0.0f, "cylinder_block"},
-        {"models/piston_assembly.obj", kGrayMetal, {4.7f, kFrontRowZ}, 0.0f, "piston_assembly"},
-        {"models/spark_plug.obj", kDarkGrayMetal, {6.9f, kFrontRowZ}, 0.0f, "spark_plug"},
-
-        {"models/camSharft.obj", kDarkGrayMetal, {-7.0f, kBackRowZ}, 0.0f, "camshaft"},
-        {"models/cylinderHead.obj", kDarkCeramicMetal, {-4.8f, kBackRowZ}, 0.0f, "cylinder_head"},
-        {"models/headCap.obj", kDarkCeramicMetal, {-2.6f, kBackRowZ}, 0.0f, "head_cap"},
-        {"models/oilPan.obj", kBlackMetal, {0.0f, kBackRowZ}, 0.0f, "oil_pan"},
-        {"models/IntakeManifold.obj", kPolishedSteel, {2.4f, kBackRowZ}, 0.0f, "intake_manifold"},
-        {"models/ExhaustManifold.obj", kPolishedSteel, {4.8f, kBackRowZ}, 0.0f, "exhaust_manifold"},
-        {"models/valve.obj", kDarkGrayMetal, {7.0f, kBackRowZ}, 0.0f, "valve"},
+    struct Part {
+        const char* objPath = nullptr;
+        Material material;
+        const char* id = nullptr;
     };
-}
-
-std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
-{
-    std::vector<Exhibit> exhibits;
-    exhibits.reserve(specs.size());
-    for (const ExhibitSpec& spec : specs) {
-        const MeshData data = loadMeshOrBox(spec.objPath);
-        Transform rotated;
-        rotated.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
-        const Aabb localBounds = computeBounds(data);
-        const Transform transform = placedOnFloor(rotated, localBounds, spec.floorPositionXZ);
-        exhibits.push_back({Mesh(data), localBounds, spec.material, transform, spec.id});
+    const Part parts[] = {
+        {"models/cylinder_block.obj", kDarkCeramicMetal, "cylinder_block"},
+        {"models/cylinderHead.obj", kDarkCeramicMetal, "cylinder_head"},
+        {"models/headCap.obj", kDarkCeramicMetal, "head_cap"},
+        {"models/camSharft.obj", kDarkGrayMetal, "camshaft"},
+        {"models/valve.obj", kDarkGrayMetal, "valve"},
+        {"models/spark_plug.obj", kDarkGrayMetal, "spark_plug"},
+        {"models/IntakeManifold.obj", kPolishedSteel, "intake_manifold"},
+        {"models/ExhaustManifold.obj", kPolishedSteel, "exhaust_manifold"},
+        {"models/oilPan.obj", kBlackMetal, "oil_pan"},
+        {"models/crankshaft.obj", kDarkGrayMetal, "crankshaft"},
+        {"models/piston_assembly.obj", kGrayMetal, "piston_assembly"},
+    };
+    static_assert(std::size(parts) <= kPartsStandCount, "every part needs its own parts stand");
+    std::vector<ExhibitSpec> specs;
+    specs.reserve(std::size(parts));
+    for (std::size_t i = 0; i < std::size(parts); ++i) {
+        specs.push_back({parts[i].objPath, parts[i].material, partsStandPositionXZ(i),
+                         partsStandYawRadians(i), parts[i].id});
     }
-    return exhibits;
-}
-
-std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray)
-{
-    std::optional<ExhibitHit> nearest;
-    for (std::size_t i = 0; i < exhibits.size(); ++i) {
-        const Aabb worldBounds = exhibits[i].localBounds.transformed(exhibits[i].transform.matrix());
-        const std::optional<float> distance = intersect(ray, worldBounds);
-        if (distance.has_value() && (!nearest.has_value() || *distance < nearest->distance)) {
-            nearest = ExhibitHit{i, *distance};
-        }
-    }
-    return nearest;
+    return specs;
 }

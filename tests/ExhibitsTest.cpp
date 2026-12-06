@@ -1,6 +1,7 @@
 #include "exhibition/exhibits/Exhibits.h"
 
 #include "core/AssetPath.h"
+#include "engine/interaction/Assembly.h"
 #include "TestFramework.h"
 
 #include <filesystem>
