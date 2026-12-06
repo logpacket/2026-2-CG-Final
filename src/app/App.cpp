@@ -185,8 +185,9 @@ void App::updateDrag(const InputState& input)
     if (input.leftButton.released) {
         if (candidateSlot_.has_value() && assembly_.attach(exhibit.id, *candidateSlot_)) {
             updateAssemblyTransforms();
-            placeAssemblyOnFloor(exhibits_, assembly_, exhibit.id);
         }
+
+        placeAssemblyOnFloor(exhibits_, assembly_, exhibit.id);
 
         dragger_.release();
         candidateSlot_.reset();
@@ -210,8 +211,11 @@ void App::grabUnderCursor(const InputState& input)
     const Exhibit& exhibit = exhibits_[hit->index];
 
     if (assembly_.isAttached(exhibit.id)) {
-        dragger_.release();
-        return;
+        const PartId previousRoot = assembly_.rootOf(exhibit.id);
+
+        if (assembly_.detach(exhibit.id)) {
+            placeAssemblyOnFloor(exhibits_, assembly_, previousRoot);
+        }
     }
 
     dragger_.grab(ray.at(hit->distance), exhibit.transform.position);
@@ -268,11 +272,13 @@ void App::render()
 {
     renderer_.beginFrame(orbitCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
     renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
+
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
         const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
         renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
     }
+
     renderer_.endFrame();
     VE_GL_CHECK();
 }
@@ -282,6 +288,7 @@ void App::drawUi()
     if (!showUi_) {
         return;
     }
+
     ui::DebugPanelInfo info;
     info.fps = timer_.fps();
     info.frameMs = timer_.frameMilliseconds();
@@ -297,6 +304,8 @@ Ray App::cursorRay(const InputState& input) const
 {
     const glm::mat4 viewProjection =
         orbitCamera_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
+
     const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
+
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
 }
