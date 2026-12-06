@@ -11,6 +11,16 @@ glm::mat4 Transform::matrix() const
     return translation * rotationMatrix * scaleMatrix;
 }
 
+// 부모의 균일 스케일을 전제로 한다.
+Transform composeTransforms(const Transform& parent, const Transform& local)
+{
+    Transform result;
+    result.position = parent.position + parent.rotation * (parent.scale * local.position);
+    result.rotation = glm::normalize(parent.rotation * local.rotation);
+    result.scale = parent.scale * local.scale;
+    return result;
+}
+
 Transform placedOnFloor(const Transform& transform, const Aabb& localBounds, const glm::vec2& floorPositionXZ)
 {
     Transform placed = transform;

@@ -5,6 +5,7 @@
 #include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
+#include "engine/interaction/Assembly.h"
 #include "engine/scene/Transform.h"
 
 #include <glm/vec2.hpp>
@@ -19,6 +20,7 @@ struct ExhibitSpec {
     Material material;
     glm::vec2 floorPositionXZ{0.0f};
     float yawRadians = 0.0f;
+    PartId id;
 };
 
 struct Exhibit {
@@ -26,6 +28,7 @@ struct Exhibit {
     Aabb localBounds;
     Material material;
     Transform transform;
+    PartId id;
 };
 
 std::vector<ExhibitSpec> exhibitSpecs();

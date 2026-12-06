@@ -5,6 +5,7 @@
 #include "core/InputState.h"
 #include "core/math/Ray.h"
 #include "engine/gfx/Mesh.h"
+#include "engine/interaction/Assembly.h"
 #include "engine/interaction/PartDragger.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
@@ -28,15 +29,31 @@ public:
     void run();
 
 private:
+    struct AssemblyAnimation {
+        std::size_t exhibitIndex = 0;
+        Transform start{};
+        Transform target{};
+    };
+
     void update();
     void handleKeys();
     void updateCamera(const InputState& input);
     void updateDrag(const InputState& input);
     void grabUnderCursor(const InputState& input);
+    void updateAssemblyTransforms();
+
+    [[nodiscard]] bool startAssemblyAnimation(std::size_t exhibitIndex, std::size_t slotIndex);
+
+    void updateAssemblyAnimation();
+
     void render();
     void drawUi();
 
     Ray cursorRay(const InputState& input) const;
+    std::optional<std::size_t> findAssemblyCandidate(const Ray& ray) const;
+
+    std::optional<Transform> assemblyPreviewTransform() const;
+    void renderAssemblyPreview();
 
     Window window_;
     ImGuiLayer imgui_;
@@ -49,6 +66,12 @@ private:
     bool orbiting_ = false;
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
+
+    Assembly assembly_;
+    std::optional<std::size_t> candidateSlot_;
+
+    std::vector<AssemblyAnimation> assemblyAnimations_;
+    float assemblyElapsedSeconds_ = 0.0f;
 
     Lighting lighting_;
 
