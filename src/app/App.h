@@ -28,12 +28,23 @@ public:
     void run();
 
 private:
+    struct AssemblyAnimation {
+        std::size_t exhibitIndex = 0;
+        Transform start{};
+        Transform target{};
+    };
+
     void update();
     void handleKeys();
     void updateCamera(const InputState& input);
     void updateDrag(const InputState& input);
     void grabUnderCursor(const InputState& input);
     void updateAssemblyTransforms();
+
+    [[nodiscard]] bool startAssemblyAnimation(std::size_t exhibitIndex, std::size_t slotIndex);
+
+    void updateAssemblyAnimation();
+
     void render();
     void drawUi();
 
@@ -54,6 +65,9 @@ private:
 
     Assembly assembly_;
     std::optional<std::size_t> candidateSlot_;
+
+    std::vector<AssemblyAnimation> assemblyAnimations_;
+    float assemblyElapsedSeconds_ = 0.0f;
 
     Lighting lighting_;
 

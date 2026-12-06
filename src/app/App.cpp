@@ -8,11 +8,13 @@
 
 #include <GLFW/glfw3.h>
 #include <glm/common.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/matrix.hpp>
 
 #include <map>
 #include <optional>
+#include <vector>
 
 namespace {
 
@@ -35,6 +37,8 @@ constexpr float kPanSpeedPerDistance = 0.5f;
 
 constexpr glm::vec3 kHighlightColor{1.0f, 0.85f, 0.4f};
 constexpr float kHighlightAmount = 0.45f;
+
+constexpr float kAssemblyDurationSeconds = 0.3f;
 
 float keyAxis(const Window& window, int positiveKey, int negativeKey)
 {
@@ -118,7 +122,12 @@ void App::update()
     handleKeys();
     const InputState& input = window_.input();
     updateCamera(input);
-    updateDrag(input);
+
+    if (!assemblyAnimations_.empty()) {
+        updateAssemblyAnimation();
+    } else {
+        updateDrag(input);
+    }
 }
 
 void App::handleKeys()
@@ -169,10 +178,12 @@ void App::updateDrag(const InputState& input)
         return;
     }
 
+    const std::size_t exhibitIndex = *selected_;
+
     const Ray ray = cursorRay(input);
     const std::optional<glm::vec3> target = dragger_.dragTo(ray);
 
-    Exhibit& exhibit = exhibits_[*selected_];
+    Exhibit& exhibit = exhibits_[exhibitIndex];
 
     if (target.has_value()) {
         exhibit.transform.position = clampToFloor(*target);
@@ -183,11 +194,9 @@ void App::updateDrag(const InputState& input)
     }
 
     if (input.leftButton.released) {
-        if (candidateSlot_.has_value() && assembly_.attach(exhibit.id, *candidateSlot_)) {
-            updateAssemblyTransforms();
+        if (!candidateSlot_.has_value() || !startAssemblyAnimation(exhibitIndex, *candidateSlot_)) {
+            placeAssemblyOnFloor(exhibits_, assembly_, exhibit.id);
         }
-
-        placeAssemblyOnFloor(exhibits_, assembly_, exhibit.id);
 
         dragger_.release();
         candidateSlot_.reset();
@@ -200,6 +209,7 @@ void App::grabUnderCursor(const InputState& input)
 
     const Ray ray = cursorRay(input);
     const std::optional<ExhibitHit> hit = pickExhibit(exhibits_, ray);
+
     if (!hit.has_value()) {
         selected_.reset();
         dragger_.release();
@@ -239,6 +249,74 @@ void App::updateAssemblyTransforms()
         if (transform.has_value()) {
             exhibit.transform = *transform;
         }
+    }
+}
+
+bool App::startAssemblyAnimation(std::size_t exhibitIndex, std::size_t slotIndex)
+{
+    const PartId& partId = exhibits_[exhibitIndex].id;
+
+    std::vector<Transform> startTransforms;
+    startTransforms.reserve(exhibits_.size());
+
+    for (const Exhibit& exhibit : exhibits_) {
+        startTransforms.push_back(exhibit.transform);
+    }
+
+    if (!assembly_.attach(partId, slotIndex)) {
+        return false;
+    }
+
+    updateAssemblyTransforms();
+    placeAssemblyOnFloor(exhibits_, assembly_, partId);
+
+    const PartId root = assembly_.rootOf(partId);
+
+    assemblyAnimations_.clear();
+    assemblyElapsedSeconds_ = 0.0f;
+
+    // 바닥 높이 보정으로 이동하는 부모와 자식 부품도 함께 보간한다.
+    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+        Exhibit& exhibit = exhibits_[i];
+
+        if (assembly_.rootOf(exhibit.id) != root) {
+            continue;
+        }
+
+        assemblyAnimations_.push_back(AssemblyAnimation{i, startTransforms[i], exhibit.transform});
+
+        exhibit.transform = startTransforms[i];
+    }
+
+    return true;
+}
+
+void App::updateAssemblyAnimation()
+{
+    assemblyElapsedSeconds_ += timer_.deltaSeconds();
+
+    const float progress = glm::clamp(assemblyElapsedSeconds_ / kAssemblyDurationSeconds, 0.0f, 1.0f);
+
+    const float t = glm::smoothstep(0.0f, 1.0f, progress);
+
+    for (const AssemblyAnimation& animation : assemblyAnimations_) {
+        Transform& transform = exhibits_[animation.exhibitIndex].transform;
+
+        if (progress >= 1.0f) {
+            transform = animation.target;
+            continue;
+        }
+
+        transform.position = glm::mix(animation.start.position, animation.target.position, t);
+
+        transform.rotation = glm::slerp(animation.start.rotation, animation.target.rotation, t);
+
+        transform.scale = glm::mix(animation.start.scale, animation.target.scale, t);
+    }
+
+    if (progress >= 1.0f) {
+        assemblyAnimations_.clear();
+        assemblyElapsedSeconds_ = 0.0f;
     }
 }
 
