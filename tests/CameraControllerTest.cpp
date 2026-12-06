@@ -57,6 +57,19 @@ TEST_CASE(runningWalksThreeTimesFarther)
 
     const float walked = glm::length(walking.firstPerson().position() - start);
     const float ran = glm::length(running.firstPerson().position() - start);
-    CHECK_NEAR(walked, 4.0, kEpsilon);
-    CHECK_NEAR(ran, 12.0, kEpsilon);
+    CHECK_NEAR(walked, 12.0, kEpsilon);
+    CHECK_NEAR(ran, 36.0, kEpsilon);
+}
+
+TEST_CASE(fastRunDoesNotSkipThroughThinObstacle)
+{
+    // 처음 위치 바로 앞(-Z)에 얇은 기둥을 두고 1 초 동안 달린다 (12 m, 기둥보다 훨씬 멀리)
+    CameraController controller;
+    const glm::vec3 start = controller.firstPerson().position();
+    CircleColliders colliders;
+    colliders.obstacles = {{glm::vec2(start.x, start.z - 3.0f), 0.1f}};
+    controller.setColliders(colliders);
+
+    controller.update(InputState{}, glm::vec2(0.0f, 1.0f), true, 1.0f);
+    CHECK(controller.firstPerson().position().z > start.z - 3.0f);
 }
