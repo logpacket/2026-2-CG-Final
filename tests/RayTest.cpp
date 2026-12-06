@@ -46,31 +46,31 @@ TEST_CASE(rayThroughScreenCenterFollowsCameraDirection)
 TEST_CASE(rayHitsBoxAtNearestFace)
 {
     const Ray ray{glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)};
-    CHECK_NEAR(intersect(ray, kUnitBox).value_or(kMiss), 4.0, kEpsilon);
+    CHECK_NEAR(raycast(ray, kUnitBox).value_or(kMiss), 4.0, kEpsilon);
 }
 
 TEST_CASE(rayStartingInsideBoxHitsAtZero)
 {
     const Ray ray{glm::vec3(0.5f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f)};
-    CHECK_NEAR(intersect(ray, kUnitBox).value_or(kMiss), 0.0, kEpsilon);
+    CHECK_NEAR(raycast(ray, kUnitBox).value_or(kMiss), 0.0, kEpsilon);
 }
 
 TEST_CASE(rayMissingBoxReturnsNothing)
 {
     const glm::vec3 forward(0.0f, 0.0f, -1.0f);
-    CHECK(!intersect(Ray{glm::vec3(3.0f, 0.0f, 5.0f), forward}, kUnitBox).has_value());
-    CHECK(!intersect(Ray{glm::vec3(0.0f, 0.0f, 5.0f), -forward}, kUnitBox).has_value());
-    CHECK(!intersect(Ray{glm::vec3(0.0f, 2.0f, 5.0f), forward}, kUnitBox).has_value());
-    CHECK(!intersect(Ray{glm::vec3(0.0f), forward}, Aabb{}).has_value());
+    CHECK(!raycast(Ray{glm::vec3(3.0f, 0.0f, 5.0f), forward}, kUnitBox).has_value());
+    CHECK(!raycast(Ray{glm::vec3(0.0f, 0.0f, 5.0f), -forward}, kUnitBox).has_value());
+    CHECK(!raycast(Ray{glm::vec3(0.0f, 2.0f, 5.0f), forward}, kUnitBox).has_value());
+    CHECK(!raycast(Ray{glm::vec3(0.0f), forward}, Aabb{}).has_value());
 }
 
 TEST_CASE(rayMeetsHorizontalPlaneBelow)
 {
     const Ray ray{glm::vec3(0.0f, 5.0f, 0.0f), glm::normalize(glm::vec3(1.0f, -1.0f, 0.0f))};
-    const float t = intersectHorizontalPlane(ray, 1.0f).value_or(kMiss);
+    const float t = raycastHorizontalPlane(ray, 1.0f).value_or(kMiss);
     CHECK_NEAR(t, 4.0 * std::sqrt(2.0), kEpsilon);
     CHECK_VEC3_NEAR(ray.at(t), glm::vec3(4.0f, 1.0f, 0.0f), kEpsilon);
 
-    CHECK(!intersectHorizontalPlane(ray, 6.0f).has_value());
-    CHECK(!intersectHorizontalPlane(Ray{glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f)}, 1.0f).has_value());
+    CHECK(!raycastHorizontalPlane(ray, 6.0f).has_value());
+    CHECK(!raycastHorizontalPlane(Ray{glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f)}, 1.0f).has_value());
 }
