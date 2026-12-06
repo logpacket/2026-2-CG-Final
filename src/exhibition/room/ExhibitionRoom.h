@@ -5,6 +5,7 @@
 #include "engine/gfx/Material.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/gfx/Texture.h"
+#include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
 
 #include <glm/vec2.hpp>
@@ -42,6 +43,10 @@ public:
 
     // 부품 받침대 윗면의 높이(바닥 기준). 부품은 이 높이 위에 놓는다.
     float partsStandTopMeters() const { return partsStand_.heightMeters; }
+
+    // 실내 전시관 조명. 받침대마다 위에서 비추는 스포트라이트, 천장 조명(아래로 넓게 퍼지는 스포트라이트),
+    // 약하게 줄인 방향광·앰비언트로 이루어진다. 광원 높이는 전시관 모델 높이에서 정하므로 모델이 바뀌어도 따라간다.
+    Lighting lighting() const;
 
 private:
     // 모델 하나와, 그 모델을 바닥 위 (x, z) 에 세우기 위한 값

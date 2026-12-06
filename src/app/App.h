@@ -49,7 +49,7 @@ private:
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
 
-    Lighting lighting_;
+    Lighting lighting_;  // room_ 보다 아래에 둔다: 전시관 조명을 room_ 에서 받는다
 
     ui::DebugPanelSettings settings_;
     bool showUi_ = true;

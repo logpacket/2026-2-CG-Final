@@ -45,7 +45,8 @@ App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
       exhibits_(loadExhibits(exhibitSpecs(), room_.partsStandTopMeters())),
       orbitCamera_(kInitialCameraTarget, kInitialCameraYawRadians, kInitialCameraPitchRadians,
-                   kInitialCameraDistanceMeters)
+                   kInitialCameraDistanceMeters),
+      lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
 }
