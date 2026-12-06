@@ -3,11 +3,16 @@
 #include "core/AssetPath.h"
 #include "core/geometry/ObjLoader.h"
 #include "core/geometry/Primitives.h"
+#include "core/math/Aabb.h"
+#include "engine/scene/Transform.h"
 #include "exhibition/exhibits/MaterialPresets.h"
+#include "exhibition/room/ExhibitionRoom.h"
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <cstddef>
 #include <cstdio>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -27,45 +32,58 @@ MeshData loadMeshOrBox(const std::string& objPath)
 
 }  // namespace
 
-// 첫째 줄(z = 0)은 처음부터 전시하던 부품, 둘째 줄(z = -7)은 나중에 모델링한 부품이다.
+// 부품은 부품 받침대 0 번부터 하나씩 올린다. 0 번은 +Z 쪽(처음 카메라 쪽)이고 위에서 볼 때 반시계 방향으로 이어진다.
 // 모든 부품은 금속이다. 따로 정하지 않은 부품은 kDarkGrayMetal 을 쓴다 (MaterialPresets.h).
 std::vector<ExhibitSpec> exhibitSpecs()
 {
-    constexpr float kFrontRowZ = 0.0f;
-    constexpr float kBackRowZ = -7.0f;
-    return {
-        {"models/gear.obj", kDarkGrayMetal, {-6.2f, kFrontRowZ}, 0.0f},
-        {"models/crankshaft.obj", kDarkGrayMetal, {-2.8f, kFrontRowZ}, 0.0f},
-        {"models/cylinder_block.obj", kDarkCeramicMetal, {1.0f, kFrontRowZ}, 0.0f},
-        {"models/piston_assembly.obj", kGrayMetal, {4.7f, kFrontRowZ}, 0.0f},
-        {"models/spark_plug.obj", kDarkGrayMetal, {6.9f, kFrontRowZ}, 0.0f},
-
-        {"models/camSharft.obj", kDarkGrayMetal, {-7.0f, kBackRowZ}, 0.0f},
-        {"models/cylinderHead.obj", kDarkCeramicMetal, {-4.8f, kBackRowZ}, 0.0f},
-        {"models/headCap.obj", kDarkCeramicMetal, {-2.6f, kBackRowZ}, 0.0f},
-        {"models/oilPan.obj", kBlackMetal, {0.0f, kBackRowZ}, 0.0f},
-        {"models/IntakeManifold.obj", kPolishedSteel, {2.4f, kBackRowZ}, 0.0f},
-        {"models/ExhaustManifold.obj", kPolishedSteel, {4.8f, kBackRowZ}, 0.0f},
-        {"models/valve.obj", kDarkGrayMetal, {7.0f, kBackRowZ}, 0.0f},
+    struct Part {
+        const char* objPath;
+        Material material;
     };
+    const Part parts[] = {
+        {"models/cylinder_block.obj", kDarkCeramicMetal},
+        {"models/cylinderHead.obj", kDarkCeramicMetal},
+        {"models/headCap.obj", kDarkCeramicMetal},
+        {"models/camSharft.obj", kDarkGrayMetal},
+        {"models/valve.obj", kDarkGrayMetal},
+        {"models/spark_plug.obj", kDarkGrayMetal},
+        {"models/IntakeManifold.obj", kPolishedSteel},
+        {"models/ExhaustManifold.obj", kPolishedSteel},
+        {"models/oilPan.obj", kBlackMetal},
+        {"models/crankshaft.obj", kDarkGrayMetal},
+        {"models/piston_assembly.obj", kGrayMetal},
+    };
+    static_assert(std::size(parts) <= kPartsStandCount, "every part needs its own parts stand");
+
+    std::vector<ExhibitSpec> specs;
+    specs.reserve(std::size(parts));
+    for (std::size_t i = 0; i < std::size(parts); ++i) {
+        specs.push_back(
+            {parts[i].objPath, parts[i].material, partsStandPositionXZ(i), partsStandYawRadians(i)});
+    }
+    return specs;
 }
 
-std::vector<Exhibit> loadExhibits(const std::vector<ExhibitSpec>& specs)
+Exhibits loadExhibits(const std::vector<ExhibitSpec>& specs, float floorHeightMeters)
 {
-    std::vector<Exhibit> exhibits;
-    exhibits.reserve(specs.size());
+    Exhibits exhibits;
+    // 처음에 개수만큼 잡아 두어 meshes 가 재할당되지 않게 한다 (objects 가 그 원소를 가리킨다).
+    exhibits.meshes.reserve(specs.size());
+    exhibits.objects.reserve(specs.size());
     for (const ExhibitSpec& spec : specs) {
         const MeshData data = loadMeshOrBox(spec.objPath);
         Transform rotated;
         rotated.rotation = glm::angleAxis(spec.yawRadians, glm::vec3(0.0f, 1.0f, 0.0f));
         const Aabb localBounds = computeBounds(data);
-        const Transform transform = placedOnFloor(rotated, localBounds, spec.floorPositionXZ);
-        exhibits.push_back({Mesh(data), localBounds, spec.material, transform});
+        Transform transform = placedOnFloor(rotated, localBounds, spec.floorPositionXZ);
+        transform.position.y += floorHeightMeters;
+        exhibits.meshes.emplace_back(data);
+        exhibits.objects.push_back({&exhibits.meshes.back(), localBounds, spec.material, transform});
     }
     return exhibits;
 }
 
-std::optional<ExhibitHit> pickExhibit(const std::vector<Exhibit>& exhibits, const Ray& ray)
+std::optional<ExhibitHit> pickExhibit(const std::vector<SceneObject>& exhibits, const Ray& ray)
 {
     std::optional<ExhibitHit> nearest;
     for (std::size_t i = 0; i < exhibits.size(); ++i) {

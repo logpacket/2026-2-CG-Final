@@ -1,6 +1,5 @@
 #include "app/App.h"
 
-#include "core/geometry/Primitives.h"
 #include "engine/gfx/GlCheck.h"
 #include "engine/gfx/Material.h"
 #include "engine/scene/Camera.h"
@@ -15,20 +14,11 @@ namespace {
 constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
 constexpr const char* kWindowTitle = "Interactive 3D Virtual Exhibition";
-constexpr float kFloorSizeMeters = 24.0f;
 
-Material floorMaterial()
-{
-    Material material;
-    material.baseColor = glm::vec3(0.20f, 0.21f, 0.23f);
-    material.metallic = 0.0f;
-    material.roughness = 0.9f;
-    return material;
-}
-
-// 1인칭: 바닥 앞쪽 가장자리에서 사람 눈높이로 부품들을 바라보며 시작한다.
-constexpr glm::vec3 kInitialEyePosition{0.0f, 1.7f, 11.0f};
-constexpr float kInitialEyeYawRadians = 0.0f;       // -Z 쪽(부품들)을 본다
+// 1인칭 처음 시점: 앞쪽(+Z) 부품 받침대 뒤, 전시관 벽 안쪽에서 가운데 엔진 받침대 쪽을 본다.
+// 받침대 윗면이 바닥에서 약 5.5 m 라서, 눈높이를 그보다 높여 받침대 위 부품이 보이게 한다.
+constexpr glm::vec3 kInitialEyePosition{0.0f, 7.5f, 58.0f};
+constexpr float kInitialEyeYawRadians = 0.0f;       // -Z 쪽(전시관 가운데)을 본다
 constexpr float kInitialEyePitchRadians = -0.12f;   // 살짝 내려다본다
 constexpr float kLookRadiansPerPixel = 0.003f;
 constexpr float kWalkMetersPerSecond = 4.0f;
@@ -42,13 +32,6 @@ float keyAxis(const Window& window, int positiveKey, int negativeKey)
     return (window.isKeyDown(positiveKey) ? 1.0f : 0.0f) - (window.isKeyDown(negativeKey) ? 1.0f : 0.0f);
 }
 
-glm::vec3 clampToFloor(const glm::vec3& position)
-{
-    constexpr float kHalfSize = kFloorSizeMeters * 0.5f;
-    return {glm::clamp(position.x, -kHalfSize, kHalfSize), position.y,
-            glm::clamp(position.z, -kHalfSize, kHalfSize)};
-}
-
 Material highlighted(Material material)
 {
     material.baseColor = glm::mix(material.baseColor, kHighlightColor, kHighlightAmount);
@@ -59,8 +42,9 @@ Material highlighted(Material material)
 
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
-      floor_(makePlane(kFloorSizeMeters)), exhibits_(loadExhibits(exhibitSpecs())),
-      firstPersonCamera_(kInitialEyePosition, kInitialEyeYawRadians, kInitialEyePitchRadians)
+      exhibits_(loadExhibits(exhibitSpecs(), room_.partsStandTopMeters())),
+      firstPersonCamera_(kInitialEyePosition, kInitialEyeYawRadians, kInitialEyePitchRadians),
+      lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
 }
@@ -143,31 +127,31 @@ void App::updateDrag(const InputState& input)
     }
     const std::optional<glm::vec3> target = dragger_.dragTo(cursorRay(input));
     if (target.has_value()) {
-        exhibits_[*selected_].transform.position = clampToFloor(*target);
+        exhibits_.objects[*selected_].transform.position = clampToRoomFloor(*target);
     }
 }
 
 void App::grabUnderCursor(const InputState& input)
 {
     const Ray ray = cursorRay(input);
-    const std::optional<ExhibitHit> hit = pickExhibit(exhibits_, ray);
+    const std::optional<ExhibitHit> hit = pickExhibit(exhibits_.objects, ray);
     if (!hit.has_value()) {
         selected_.reset();
         dragger_.release();
         return;
     }
     selected_ = hit->index;
-    dragger_.grab(ray.at(hit->distance), exhibits_[hit->index].transform.position);
+    dragger_.grab(ray.at(hit->distance), exhibits_.objects[hit->index].transform.position);
 }
 
 void App::render()
 {
     renderer_.beginFrame(firstPersonCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
-    renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
-    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
-        const Exhibit& exhibit = exhibits_[i];
+    room_.draw(renderer_);
+    for (std::size_t i = 0; i < exhibits_.objects.size(); ++i) {
+        const SceneObject& exhibit = exhibits_.objects[i];
         const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
-        renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
+        renderer_.draw(*exhibit.mesh, material, exhibit.transform.matrix());
     }
     renderer_.endFrame();
     VE_GL_CHECK();
