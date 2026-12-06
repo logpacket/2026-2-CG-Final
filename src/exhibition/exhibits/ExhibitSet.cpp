@@ -4,7 +4,6 @@
 #include "core/geometry/ObjLoader.h"
 #include "core/geometry/Primitives.h"
 
-#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/mat4x4.hpp>
@@ -24,6 +23,8 @@ constexpr float kFallbackBoxMeters = 1.0f;
 constexpr float kRestingGapMeters = 0.01f;
 // 주의: 겹침은 표면끼리 만나는지로만 판단하므로, 한 번에 멀리 옮기면 물체 안쪽으로 건너뛸 수 있다.
 constexpr float kMaxStepMeters = 0.25f;
+// 주의: 한 프레임의 검사 횟수를 묶어 두므로, 멀리 끌면 남은 거리는 다음 프레임에 마저 간다.
+constexpr int kMaxStepsPerMove = 32;
 
 MeshData loadMeshOrBox(const std::string& objPath)
 {
@@ -86,19 +87,25 @@ MoveOutcome ExhibitSet::moveTo(std::size_t index, const glm::vec3& target, bool 
         return MoveOutcome::Reached;
     }
     const glm::vec3 start = transform.position;
+    const glm::vec3 offset = target - start;
+    const float distance = glm::length(offset);
     const int stepCount =
-        std::max(1, static_cast<int>(std::ceil(glm::distance(start, target) / kMaxStepMeters)));
+        std::clamp(static_cast<int>(std::ceil(distance / kMaxStepMeters)), 1, kMaxStepsPerMove);
+    const glm::vec3 step = distance > kMaxStepMeters * static_cast<float>(kMaxStepsPerMove)
+                               ? offset * (kMaxStepMeters / distance)
+                               : offset / static_cast<float>(stepCount);
     const auto collides = [this, index](const glm::vec3& position) { return collidesAt(index, position); };
-    for (int step = 1; step <= stepCount; ++step) {
-        const glm::vec3 next =
-            glm::mix(start, target, static_cast<float>(step) / static_cast<float>(stepCount));
-        const MoveResult result = resolveMove(transform.position, next, collides);
+    MoveOutcome outcome = MoveOutcome::Reached;
+    for (int i = 1; i <= stepCount; ++i) {
+        const MoveResult result =
+            resolveMove(transform.position, start + step * static_cast<float>(i), collides);
         transform.position = result.position;
-        if (result.outcome != MoveOutcome::Reached) {
-            return result.outcome;
+        outcome = result.outcome;
+        if (outcome == MoveOutcome::Slid || outcome == MoveOutcome::Stuck) {
+            break;
         }
     }
-    return MoveOutcome::Reached;
+    return outcome;
 }
 
 bool ExhibitSet::collidesAt(std::size_t index, const glm::vec3& position) const

@@ -62,8 +62,7 @@ public:
 
 private:
     // 모델 데이터는 바닥판 높이를 찾는 데도 쓰므로 한 번만 읽어 넘긴다.
-    ExhibitionRoom(const MeshData& stageData, const MeshData& engineStandData,
-                   const MeshData& partsStandData);
+    ExhibitionRoom(const MeshData& stageData, const MeshData& engineStandData, const MeshData& partsStandData);
 
     // 모양(Mesh)은 여기서 갖고, 아래 물체들은 빌려 쓴다. 부품 받침대 11개는 partsStandMesh_ 하나를 같이 쓴다.
     // 주의: 멤버는 선언 순서대로 만들어지므로 Mesh·텍스처를 물체보다 위에 둔다.
