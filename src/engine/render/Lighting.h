@@ -25,7 +25,8 @@ constexpr float kPointLightConeRadians = 3.14159265f;
 // 밝기는 거리 제곱에 반비례해 줄고(역제곱), rangeMeters 에서 0 이 되도록 부드럽게 끊긴다.
 struct LocalLight {
     glm::vec3 position{0.0f};
-    glm::vec3 direction{0.0f, -1.0f, 0.0f};  // 스포트라이트가 비추는 방향 (정규화하지 않아도 된다). 점광원은 무시
+    glm::vec3 direction{0.0f, -1.0f,
+                        0.0f};  // 스포트라이트가 비추는 방향 (정규화하지 않아도 된다). 점광원은 무시
     glm::vec3 color{1.0f};
     // 1 m 떨어진 곳에서 빛에 수직인 흰 면이 color 만큼 밝아지는 세기를 1 로 센다. d m 에서는 1/d² 배가 된다.
     // 예: 10 m 떨어진 곳을 방향광 세기 2 만큼 밝히려면 2 × 10² = 200.

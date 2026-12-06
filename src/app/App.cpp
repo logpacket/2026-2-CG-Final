@@ -20,6 +20,9 @@ constexpr glm::vec3 kSelectedColor{1.0f, 0.85f, 0.4f};
 constexpr glm::vec3 kBlockedColor{1.0f, 0.3f, 0.25f};
 constexpr float kHighlightAmount = 0.45f;
 
+constexpr glm::vec3 kAssemblyPreviewColor{0.3f, 0.8f, 1.0f};
+constexpr float kAssemblyPreviewOpacity = 0.35f;
+
 float keyAxis(const Window& window, int positiveKey, int negativeKey)
 {
     return (window.isKeyDown(positiveKey) ? 1.0f : 0.0f) - (window.isKeyDown(negativeKey) ? 1.0f : 0.0f);
@@ -32,7 +35,6 @@ Material highlighted(Material material, const glm::vec3& color)
 }
 
 }  // namespace
-
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
       exhibits_(exhibitSpecs(), room_.partsStandTopMeters(), room_.solidObjects()),
@@ -49,7 +51,6 @@ void App::run()
             window_.waitEvents();  // 최소화 중에는 CPU 를 쓰지 않고 기다린다
             continue;
         }
-
         timer_.tick(glfwGetTime());
         imgui_.beginFrame();
 
@@ -67,9 +68,9 @@ void App::update()
     handleKeys();
     const InputState input = sceneInput();
     cameraController_.update(input, moveAxes(), isRunning(), timer_.deltaSeconds());
-    partInteraction_.update(input, cursorRay(input), exhibits_, settings_.collisionEnabled);
+    partInteraction_.update(input, cursorRay(input), exhibits_, settings_.collisionEnabled,
+                            timer_.deltaSeconds());
 }
-
 void App::handleKeys()
 {
     if (imgui_.wantsKeyboard()) {
@@ -84,7 +85,6 @@ void App::handleKeys()
     }
     f1WasDown_ = f1Down;
 }
-
 void App::render()
 {
     renderer_.beginFrame(cameraController_.camera(), lighting_, window_.framebufferSize(),
@@ -94,8 +94,35 @@ void App::render()
         const SceneObject& exhibit = exhibits_[i];
         renderer_.draw(*exhibit.mesh, displayMaterial(i), exhibit.transform.matrix());
     }
+
+    renderAssemblyPreview();
+
     renderer_.endFrame();
     VE_GL_CHECK();
+}
+
+void App::renderAssemblyPreview()
+{
+    const auto selected = partInteraction_.selected();
+
+    if (!selected.has_value()) {
+        return;
+    }
+
+    const auto preview = partInteraction_.previewTransform(exhibits_);
+
+    if (!preview.has_value()) {
+        return;
+    }
+
+    const SceneObject& exhibit = exhibits_[*selected];
+
+    Material material = exhibit.material;
+    material.baseColor = kAssemblyPreviewColor;
+    material.metallic = 0.0f;
+    material.roughness = 0.6f;
+
+    renderer_.drawTransparent(*exhibit.mesh, material, preview->matrix(), kAssemblyPreviewOpacity);
 }
 
 void App::drawUi()
@@ -113,7 +140,6 @@ void App::drawUi()
         window_.setVSync(settings_.vsync);
     }
 }
-
 InputState App::sceneInput() const
 {
     const InputState& input = window_.input();
@@ -132,7 +158,6 @@ bool App::isRunning() const
 {
     return window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
 }
-
 Ray App::cursorRay(const InputState& input) const
 {
     const glm::mat4 viewProjection =
@@ -140,7 +165,6 @@ Ray App::cursorRay(const InputState& input) const
     const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
 }
-
 Material App::displayMaterial(std::size_t index) const
 {
     const Material& material = exhibits_[index].material;

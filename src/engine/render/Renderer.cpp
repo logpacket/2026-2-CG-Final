@@ -45,9 +45,9 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
     inFrame_ = true;
 
     glViewport(0, 0, framebufferSize.x, framebufferSize.y);
+    glDepthMask(GL_TRUE);
     glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-
     // 주의: ImGui 가 매 프레임 GL 상태를 바꾸므로 앞의 상태를 가정하지 않고 매번 다시 설정한다.
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
@@ -56,7 +56,6 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
     glFrontFace(GL_CCW);
     glDisable(GL_BLEND);
     glDisable(GL_SCISSOR_TEST);
-
     shader_.bind();
     shader_.setMat4("uViewProjection", camera.viewProjection(aspectRatio(framebufferSize)));
     shader_.setVec3("uCameraPositionWorld", camera.position);
@@ -72,11 +71,34 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
 void Renderer::draw(const Mesh& mesh, const Material& material, const glm::mat4& model)
 {
     assert(inFrame_);
+    drawMesh(mesh, material, model, 1.0f);
+}
+
+void Renderer::drawTransparent(const Mesh& mesh, const Material& material, const glm::mat4& model,
+                               float opacity)
+{
+    assert(inFrame_);
+
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+
+    drawMesh(mesh, material, model, opacity);
+
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+}
+
+void Renderer::drawMesh(const Mesh& mesh, const Material& material, const glm::mat4& model, float opacity)
+{
     shader_.setMat4("uModel", model);
     shader_.setMat3("uNormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
     shader_.setVec3("uBaseColor", srgbToLinear(material.baseColor));
     shader_.setFloat("uMetallic", material.metallic);
     shader_.setFloat("uRoughness", material.roughness);
+    shader_.setFloat("uOpacity", opacity);
+
     const bool hasBaseColorMap = material.baseColorMap != nullptr;
     shader_.setInt("uHasBaseColorMap", hasBaseColorMap ? 1 : 0);
     if (hasBaseColorMap) {
@@ -84,6 +106,7 @@ void Renderer::draw(const Mesh& mesh, const Material& material, const glm::mat4&
         shader_.setFloat("uBaseColorMapStrength", material.baseColorMapStrength);
         shader_.setFloat("uBaseColorMapMeters", material.baseColorMapMeters);
     }
+
     mesh.draw();
 }
 

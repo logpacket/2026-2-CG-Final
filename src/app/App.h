@@ -32,12 +32,13 @@ private:
     void handleKeys();
     void render();
     void drawUi();
-
     InputState sceneInput() const;
     glm::vec2 moveAxes() const;
     bool isRunning() const;
     Ray cursorRay(const InputState& input) const;
     Material displayMaterial(std::size_t index) const;
+
+    void renderAssemblyPreview();
 
     Window window_;
     ImGuiLayer imgui_;
@@ -45,7 +46,6 @@ private:
     Renderer renderer_;
     ExhibitionRoom room_;
     ExhibitSet exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
-
     CameraController cameraController_;
     PartInteraction partInteraction_;
     Lighting lighting_;  // room_ 보다 아래에 둔다: 전시관 조명을 room_ 에서 받는다
