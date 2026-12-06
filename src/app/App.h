@@ -13,11 +13,13 @@
 #include "exhibition/exhibits/ExhibitSet.h"
 #include "exhibition/exhibits/PartInteraction.h"
 #include "exhibition/room/ExhibitionRoom.h"
+#include "exhibition/ui/AssemblyPanel.h"
 #include "exhibition/ui/DebugPanel.h"
 
 #include <glm/vec2.hpp>
 
 #include <cstddef>
+#include <vector>
 
 // 확장: 카메라, 렌더러, 씬 같은 시스템은 멤버로 추가하고 run() 의 각 단계에서 호출한다.
 // 주의: 멤버는 선언의 역순으로 소멸한다. GL 리소스를 가진 멤버는 반드시 window_ 보다 아래에 선언해야
@@ -39,6 +41,8 @@ private:
     Material displayMaterial(std::size_t index) const;
 
     void renderAssemblyPreview();
+    ui::AssemblyPanelInfo assemblyPanelInfo() const;
+    std::vector<Transform> explodedDisplayTransforms() const;
 
     Window window_;
     ImGuiLayer imgui_;
@@ -51,6 +55,7 @@ private:
     Lighting lighting_;  // room_ 보다 아래에 둔다: 전시관 조명을 room_ 에서 받는다
 
     ui::DebugPanelSettings settings_;
+    ui::AssemblyPanelSettings assemblySettings_;
     bool showUi_ = true;
     bool f1WasDown_ = false;
 };

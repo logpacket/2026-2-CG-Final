@@ -1,0 +1,26 @@
+// 조립 패널: 조립 진행도, 미조립 부품 목록과 조립 제어 기능
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+namespace ui {
+
+struct AssemblyPanelInfo {
+    std::size_t attachedSlots = 0;
+    std::size_t totalSlots = 0;
+
+    std::vector<std::string> remainingParts;
+};
+
+struct AssemblyPanelSettings {
+    float explodedAmount = 0.0f;
+
+    bool autoAssembleRequested = false;
+    bool disassembleAllRequested = false;
+};
+
+void drawAssemblyPanel(const AssemblyPanelInfo& info, AssemblyPanelSettings& settings);
+
+}  // namespace ui
