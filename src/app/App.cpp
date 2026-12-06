@@ -8,6 +8,7 @@
 
 #include <GLFW/glfw3.h>
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/matrix.hpp>
@@ -44,6 +45,9 @@ constexpr float kAssemblyDurationSeconds = 0.3f;
 constexpr glm::vec3 kAssemblyPreviewColor{0.3f, 0.8f, 1.0f};
 constexpr float kAssemblyPreviewOpacity = 0.35f;
 
+constexpr float kExplodedGapMeters = 0.35f;
+constexpr float kSameDirectionThreshold = 0.999f;
+
 float keyAxis(const Window& window, int positiveKey, int negativeKey)
 {
     return (window.isKeyDown(positiveKey) ? 1.0f : 0.0f) - (window.isKeyDown(negativeKey) ? 1.0f : 0.0f);
@@ -60,6 +64,11 @@ Material highlighted(Material material)
 {
     material.baseColor = glm::mix(material.baseColor, kHighlightColor, kHighlightAmount);
     return material;
+}
+
+float projectedRadius(const Aabb& bounds, const glm::vec3& direction)
+{
+    return glm::dot(bounds.size() * 0.5f, glm::abs(direction));
 }
 
 void placeAssemblyOnFloor(std::vector<Exhibit>& exhibits, const Assembly& assembly, const PartId& partId)
@@ -129,7 +138,7 @@ void App::update()
 
     if (!assemblyAnimations_.empty()) {
         updateAssemblyAnimation();
-    } else {
+    } else if (assemblySettings_.explodedAmount <= 0.0f || dragger_.isGrabbing()) {
         updateDrag(input);
     }
 }
@@ -434,15 +443,143 @@ void App::renderAssemblyPreview()
     renderer_.drawTransparent(exhibit.mesh, material, preview->matrix(), kAssemblyPreviewOpacity);
 }
 
+std::vector<Transform> App::explodedDisplayTransforms() const
+{
+    std::vector<Transform> displayTransforms;
+    displayTransforms.reserve(exhibits_.size());
+
+    for (const Exhibit& exhibit : exhibits_) {
+        displayTransforms.push_back(exhibit.transform);
+    }
+
+    const float amount = glm::clamp(assemblySettings_.explodedAmount, 0.0f, 1.0f);
+
+    if (amount <= 0.0f || dragger_.isGrabbing() || !assemblyAnimations_.empty()) {
+        return displayTransforms;
+    }
+
+    std::map<PartId, std::size_t> indexById;
+    std::vector<PartId> roots;
+    roots.reserve(exhibits_.size());
+
+    std::vector<glm::vec3> directions(exhibits_.size(), glm::vec3(0.0f));
+    std::map<PartId, float> liftsByRoot;
+
+    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+        indexById.emplace(exhibits_[i].id, i);
+        roots.push_back(assembly_.rootOf(exhibits_[i].id));
+    }
+
+    const auto& slots = assembly_.slots();
+
+    for (std::size_t i = 0; i < slots.size(); ++i) {
+        if (!assembly_.isSlotOccupied(i)) {
+            continue;
+        }
+
+        const AssemblySlot& slot = slots[i];
+
+        const auto part = indexById.find(slot.partId);
+        const auto parent = indexById.find(slot.parentId);
+
+        if (part == indexById.end() || parent == indexById.end()) {
+            continue;
+        }
+
+        const std::size_t partIndex = part->second;
+
+        const PartId& rootId = roots[partIndex];
+        const auto root = indexById.find(rootId);
+
+        if (root == indexById.end()) {
+            continue;
+        }
+
+        const glm::vec3 direction = exhibits_[parent->second].transform.rotation * slot.explodeDirection;
+
+        const Aabb partBounds =
+            exhibits_[partIndex].localBounds.transformed(displayTransforms[partIndex].matrix());
+
+        const Aabb rootBounds =
+            exhibits_[root->second].localBounds.transformed(displayTransforms[root->second].matrix());
+
+        if (partBounds.isEmpty() || rootBounds.isEmpty()) {
+            continue;
+        }
+
+        float furthest = glm::dot(rootBounds.center(), direction) + projectedRadius(rootBounds, direction);
+
+        // 같은 방향으로 이동하는 부품의 경계 상자를 고려해 분해 간격을 정한다.
+        for (std::size_t j = 0; j < exhibits_.size(); ++j) {
+            if (roots[j] != rootId || glm::dot(directions[j], direction) < kSameDirectionThreshold) {
+                continue;
+            }
+
+            const Aabb bounds = exhibits_[j].localBounds.transformed(displayTransforms[j].matrix());
+
+            if (bounds.isEmpty()) {
+                continue;
+            }
+
+            const float end = glm::dot(bounds.center(), direction) + projectedRadius(bounds, direction);
+
+            furthest = glm::max(furthest, end);
+        }
+
+        const float partStart =
+            glm::dot(partBounds.center(), direction) - projectedRadius(partBounds, direction);
+
+        const float distance = glm::max(kExplodedGapMeters, furthest + kExplodedGapMeters - partStart);
+
+        displayTransforms[partIndex].position += direction * distance;
+
+        directions[partIndex] = direction;
+        liftsByRoot.try_emplace(rootId, 0.0f);
+    }
+
+    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+        displayTransforms[i].position =
+            glm::mix(exhibits_[i].transform.position, displayTransforms[i].position, amount);
+    }
+
+    // 아래쪽으로 분해되는 부품이 바닥에 묻히지 않도록 조립체의 표시 높이를 보정한다.
+    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+        auto lift = liftsByRoot.find(roots[i]);
+
+        if (lift == liftsByRoot.end()) {
+            continue;
+        }
+
+        const Aabb bounds = exhibits_[i].localBounds.transformed(displayTransforms[i].matrix());
+
+        if (!bounds.isEmpty()) {
+            lift->second = glm::max(lift->second, -bounds.min.y);
+        }
+    }
+
+    for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+        const auto lift = liftsByRoot.find(roots[i]);
+
+        if (lift != liftsByRoot.end()) {
+            displayTransforms[i].position.y += lift->second;
+        }
+    }
+
+    return displayTransforms;
+}
+
 void App::render()
 {
     renderer_.beginFrame(orbitCamera_.camera(), lighting_, window_.framebufferSize(), settings_.clearColor);
     renderer_.draw(floor_, floorMaterial(), glm::mat4(1.0f));
 
+    const std::vector<Transform> displayTransforms = explodedDisplayTransforms();
+
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const Exhibit& exhibit = exhibits_[i];
         const Material material = selected_ == i ? highlighted(exhibit.material) : exhibit.material;
-        renderer_.draw(exhibit.mesh, material, exhibit.transform.matrix());
+
+        renderer_.draw(exhibit.mesh, material, displayTransforms[i].matrix());
     }
 
     renderAssemblyPreview();

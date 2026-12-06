@@ -50,6 +50,7 @@ private:
     void drawUi();
 
     ui::AssemblyPanelInfo assemblyPanelInfo() const;
+    std::vector<Transform> explodedDisplayTransforms() const;
 
     Ray cursorRay(const InputState& input) const;
     std::optional<std::size_t> findAssemblyCandidate(const Ray& ray) const;
