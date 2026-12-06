@@ -10,7 +10,7 @@
 #include "engine/platform/Window.h"
 #include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
-#include "engine/scene/OrbitCamera.h"
+#include "engine/scene/FirstPersonCamera.h"
 #include "exhibition/exhibits/Exhibits.h"
 #include "exhibition/ui/DebugPanel.h"
 
@@ -44,8 +44,8 @@ private:
     Mesh floor_;
     std::vector<Exhibit> exhibits_;
 
-    OrbitCamera orbitCamera_;
-    bool orbiting_ = false;
+    FirstPersonCamera firstPersonCamera_;
+    bool turning_ = false;  // 오른쪽 버튼을 누른 채 고개를 돌리는 중
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
 
