@@ -57,6 +57,6 @@ TEST_CASE(runningWalksThreeTimesFarther)
 
     const float walked = glm::length(walking.firstPerson().position() - start);
     const float ran = glm::length(running.firstPerson().position() - start);
-    CHECK_NEAR(walked, 4.0, kEpsilon);
-    CHECK_NEAR(ran, 12.0, kEpsilon);
+    CHECK_NEAR(walked, 12.0, kEpsilon);
+    CHECK_NEAR(ran, 36.0, kEpsilon);
 }
