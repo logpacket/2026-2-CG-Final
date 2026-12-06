@@ -68,6 +68,9 @@ void App::update()
     const InputState input = sceneInput();
     cameraController_.update(input, moveAxes(), isRunning(), timer_.deltaSeconds());
     partInteraction_.update(input, cursorRay(input), exhibits_, settings_.collisionEnabled);
+    if (settings_.collisionEnabled) {
+        exhibits_.simulate(timer_.deltaSeconds(), partInteraction_.held());
+    }
 }
 
 void App::handleKeys()
