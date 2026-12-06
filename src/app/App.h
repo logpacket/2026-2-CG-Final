@@ -46,6 +46,9 @@ private:
 
     void updateAssemblyAnimation();
 
+    void startAutoAssembly();
+    void updateAutoAssembly();
+
     void render();
     void drawUi();
 
@@ -75,6 +78,7 @@ private:
 
     std::vector<AssemblyAnimation> assemblyAnimations_;
     float assemblyElapsedSeconds_ = 0.0f;
+    bool autoAssembling_ = false;
 
     Lighting lighting_;
 

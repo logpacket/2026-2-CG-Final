@@ -138,6 +138,8 @@ void App::update()
 
     if (!assemblyAnimations_.empty()) {
         updateAssemblyAnimation();
+    } else if (autoAssembling_) {
+        updateAutoAssembly();
     } else if (assemblySettings_.explodedAmount <= 0.0f || dragger_.isGrabbing()) {
         updateDrag(input);
     }
@@ -331,6 +333,48 @@ void App::updateAssemblyAnimation()
         assemblyAnimations_.clear();
         assemblyElapsedSeconds_ = 0.0f;
     }
+}
+
+void App::startAutoAssembly()
+{
+    if (autoAssembling_ || dragger_.isGrabbing() || !assemblyAnimations_.empty()) {
+        return;
+    }
+
+    assemblySettings_.explodedAmount = 0.0f;
+    selected_.reset();
+    candidateSlot_.reset();
+
+    autoAssembling_ = true;
+}
+
+void App::updateAutoAssembly()
+{
+    const auto& slots = assembly_.slots();
+
+    // 슬롯에 정의된 순서대로 조립하고, 이미 점유된 슬롯은 건너뛴다.
+    for (std::size_t i = 0; i < slots.size(); ++i) {
+        if (assembly_.isSlotOccupied(i)) {
+            continue;
+        }
+
+        for (std::size_t j = 0; j < exhibits_.size(); ++j) {
+            if (exhibits_[j].id != slots[i].partId) {
+                continue;
+            }
+
+            if (startAssemblyAnimation(j, i)) {
+                return;
+            }
+
+            break;
+        }
+
+        autoAssembling_ = false;
+        return;
+    }
+
+    autoAssembling_ = false;
 }
 
 std::optional<std::size_t> App::findAssemblyCandidate(const Ray& ray) const
@@ -641,7 +685,15 @@ void App::drawUi()
 
     ui::drawAssemblyPanel(assemblyPanelInfo(), assemblySettings_);
 
-    assemblySettings_.autoAssembleRequested = false;
+    if (assemblySettings_.autoAssembleRequested) {
+        startAutoAssembly();
+        assemblySettings_.autoAssembleRequested = false;
+    }
+
+    if (autoAssembling_) {
+        assemblySettings_.explodedAmount = 0.0f;
+    }
+
     assemblySettings_.disassembleAllRequested = false;
 }
 
