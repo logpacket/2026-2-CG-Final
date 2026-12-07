@@ -13,6 +13,7 @@
 #include <glm/vec3.hpp>
 
 #include <map>
+#include <string>
 #include <vector>
 
 namespace {
@@ -79,8 +80,16 @@ void App::run()
 void App::update()
 {
     handleKeys();
+
     const InputState input = sceneInput();
+
     cameraController_.update(input, moveAxes(), isRunning(), timer_.deltaSeconds());
+
+    if (engineAnimation_.isRunning()) {
+        engineAnimation_.update(timer_.deltaSeconds());
+        return;
+    }
+
     if (assemblySettings_.explodedAmount > 0.0f && !partInteraction_.isBusy() &&
         !partInteraction_.isGrabbing()) {
         return;
@@ -110,14 +119,53 @@ void App::render()
     room_.draw(renderer_);
 
     const auto displayTransforms = explodedDisplayTransforms();
+
+    const bool engineRunning = engineAnimation_.isRunning();
+
+    const EngineMotion motion = engineAnimation_.motion();
+
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const SceneObject& exhibit = exhibits_[i];
-        renderer_.draw(*exhibit.mesh, displayMaterial(i), displayTransforms[i].matrix());
+
+        const glm::mat4 model = displayTransforms[i].matrix();
+
+        const Material material = engineRunning ? exhibit.material : displayMaterial(i);
+
+        if (!engineRunning) {
+            renderer_.draw(*exhibit.mesh, material, model);
+
+            continue;
+        }
+
+        const auto& id = exhibits_.id(i);
+
+        if (id == "crankshaft") {
+            renderer_.draw(*exhibit.mesh, material, model * motion.crankshaft);
+
+        } else if (id == "piston_assembly") {
+            renderer_.draw(engineAnimationMeshes_.piston, material, model * motion.piston);
+
+            renderer_.draw(engineAnimationMeshes_.connectingRod, material, model * motion.connectingRod);
+
+        } else if (id == "camshaft") {
+            renderer_.draw(*exhibit.mesh, material, model * motion.camshaft);
+
+        } else if (id == "valve") {
+            renderer_.draw(engineAnimationMeshes_.valve, material, model * motion.valve);
+
+            renderer_.draw(engineAnimationMeshes_.valveSpring, material, model * motion.valveSpring);
+
+        } else {
+            renderer_.draw(*exhibit.mesh, material, model);
+        }
     }
 
-    renderAssemblyPreview();
+    if (!engineRunning) {
+        renderAssemblyPreview();
+    }
 
     renderer_.endFrame();
+
     VE_GL_CHECK();
 }
 
@@ -156,7 +204,8 @@ std::vector<Transform> App::explodedDisplayTransforms() const
 
     const float amount = glm::clamp(assemblySettings_.explodedAmount, 0.0f, 1.0f);
 
-    if (amount <= 0.0f || partInteraction_.isGrabbing() || partInteraction_.isBusy()) {
+    if (amount <= 0.0f || partInteraction_.isGrabbing() || partInteraction_.isBusy() ||
+        engineAnimation_.isRunning()) {
         return displayTransforms;
     }
 
@@ -252,7 +301,7 @@ std::vector<Transform> App::explodedDisplayTransforms() const
             glm::mix(exhibits_[i].transform.position, displayTransforms[i].position, amount);
     }
 
-    // 아래쪽으로 분해되는 부품이 기존 받침 높이보다 아래로 내려가지 않도록 조립체의 표시 높이를 보정한다.
+    // 기존 받침 높이보다 아래로 내려가지 않도록 조립체의 표시 높이를 보정한다.
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         auto lift = liftsByRoot.find(roots[i]);
 
@@ -314,6 +363,12 @@ ui::AssemblyPanelInfo App::assemblyPanelInfo() const
         info.remainingParts.push_back(name != partNames.end() ? name->second : partId);
     }
 
+    info.engineRunning = engineAnimation_.isRunning();
+
+    info.engineCanStart = !info.engineRunning && info.totalSlots > 0 &&
+                          info.attachedSlots == info.totalSlots && !partInteraction_.isBusy() &&
+                          !partInteraction_.isGrabbing() && assemblySettings_.explodedAmount <= 0.0f;
+
     return info;
 }
 
@@ -334,22 +389,36 @@ void App::drawUi()
 
     ui::drawAssemblyPanel(assemblyPanelInfo(), assemblySettings_);
 
-    if (assemblySettings_.autoAssembleRequested) {
-        const auto solids = room_.solidObjects();
+    engineAnimation_.setRpm(assemblySettings_.rpm);
 
-        // 중앙 엔진 받침대의 실제 경계 상자를 사용한다.
-        if (solids.size() > 1) {
-            partInteraction_.startAutoAssembly(exhibits_, worldBounds(*solids[1]),
-                                               settings_.collisionEnabled);
+    if (assemblySettings_.stopEngineRequested) {
+        engineAnimation_.stop();
+
+    } else if (assemblySettings_.startEngineRequested && assemblyPanelInfo().engineCanStart) {
+        engineAnimation_.start();
+    }
+
+    assemblySettings_.startEngineRequested = false;
+    assemblySettings_.stopEngineRequested = false;
+
+    if (!engineAnimation_.isRunning()) {
+        if (assemblySettings_.autoAssembleRequested) {
+            const auto solids = room_.solidObjects();
+
+            // 중앙 엔진 받침대의 실제 경계 상자를 사용한다.
+            if (solids.size() > 1) {
+                partInteraction_.startAutoAssembly(exhibits_, worldBounds(*solids[1]),
+                                                   settings_.collisionEnabled);
+            }
+        } else if (assemblySettings_.disassembleAllRequested) {
+            partInteraction_.startDisassembly(exhibits_);
         }
-    } else if (assemblySettings_.disassembleAllRequested) {
-        partInteraction_.startDisassembly(exhibits_);
     }
 
     assemblySettings_.autoAssembleRequested = false;
     assemblySettings_.disassembleAllRequested = false;
 
-    if (partInteraction_.isBusy() || partInteraction_.isGrabbing()) {
+    if (partInteraction_.isBusy() || partInteraction_.isGrabbing() || engineAnimation_.isRunning()) {
         assemblySettings_.explodedAmount = 0.0f;
     }
 }
