@@ -7,7 +7,7 @@
 TEST_CASE(loadOrFallbackBoxKeepsLoadedMesh)
 {
     const MeshData plane = makePlane(2.0f);
-    const MeshData loaded = loadOrFallbackBox("Test", [&] { return plane; });
+    const MeshData loaded = loadOrFallbackBox("Test", [] { return makePlane(2.0f); });
     CHECK(loaded.vertices.size() == plane.vertices.size());
     CHECK(loaded.indices.size() == plane.indices.size());
 }

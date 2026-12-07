@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
-#include <utility>
 
 namespace {
 
@@ -34,10 +33,10 @@ Transform placementOf(const ExhibitSpec& spec, const Aabb& localBounds, float fl
 }
 
 }  // namespace
-ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightMeters,
-                       std::vector<const SceneObject*> obstacles)
-    : obstacles_(std::move(obstacles))
+ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, const ExhibitionRoom& room)
+    : obstacles_(room.objects()), dragLiftTopMeters_(room.highestStandTopMeters())
 {
+    const float floorHeightMeters = room.partsStandTopMeters();
     meshes_.reserve(specs.size());
     bvhs_.reserve(specs.size());
     objects_.reserve(specs.size());
@@ -277,17 +276,6 @@ void ExhibitSet::liftGroupForDrag(std::size_t index, const std::vector<std::size
 {
     constexpr float kDragClearanceMeters = 0.25f;
 
-    float supportTop = 0.0f;
-
-    // 첫 번째 장애물은 전시관 전체이므로 받침대 높이 계산에서 제외한다.
-    for (std::size_t i = 1; i < obstacles_.size(); ++i) {
-        const Aabb bounds = worldBounds(*obstacles_[i]);
-
-        if (!bounds.isEmpty()) {
-            supportTop = std::max(supportTop, bounds.max.y);
-        }
-    }
-
     std::optional<float> lowestY;
 
     for (const std::size_t member : members) {
@@ -302,7 +290,7 @@ void ExhibitSet::liftGroupForDrag(std::size_t index, const std::vector<std::size
         return;
     }
 
-    const float lift = supportTop + kDragClearanceMeters - *lowestY;
+    const float lift = dragLiftTopMeters_ + kDragClearanceMeters - *lowestY;
 
     if (lift <= 0.0f) {
         return;

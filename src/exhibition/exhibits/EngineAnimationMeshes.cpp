@@ -22,10 +22,25 @@
 namespace {
 
 // 주의: 오브젝트 이름은 Blender 가 붙인 것이라 모델을 다시 내보내면 바뀔 수 있다. 못 찾으면 상자로 대신 그린다.
-const std::vector<std::string> kPistonObjects{"Piston.003", "Pistion_Pin.003"};
-const std::vector<std::string> kConnectingRodObjects{"Connection_Rod.003"};
-const std::vector<std::string> kValveObjects{"valve"};
-const std::vector<std::string> kValveSpringObjects{"valveSpring"};
+std::vector<std::string> pistonObjects()
+{
+    return {"Piston.003", "Pistion_Pin.003"};
+}
+
+std::vector<std::string> connectingRodObjects()
+{
+    return {"Connection_Rod.003"};
+}
+
+std::vector<std::string> valveObjects()
+{
+    return {"valve"};
+}
+
+std::vector<std::string> valveSpringObjects()
+{
+    return {"valveSpring"};
+}
 
 // 복제된 메시의 정점과 삼각형 인덱스를 하나의 메시로 합친다.
 void appendTransformedMesh(MeshData& destination, const MeshData& source, const glm::mat4& transform)
@@ -55,9 +70,9 @@ void appendTransformedMesh(MeshData& destination, const MeshData& source, const 
 
 MeshData loadPistonAssembly(const std::string& objPath, const InlineFourEngineMotion& motion)
 {
-    const MeshData piston = loadObjObjects(assetPath(objPath), kPistonObjects);
+    const MeshData piston = loadObjObjects(assetPath(objPath), pistonObjects());
 
-    const MeshData connectingRod = loadObjObjects(assetPath(objPath), kConnectingRodObjects);
+    const MeshData connectingRod = loadObjObjects(assetPath(objPath), connectingRodObjects());
 
     MeshData result;
 
@@ -72,9 +87,9 @@ MeshData loadPistonAssembly(const std::string& objPath, const InlineFourEngineMo
 
 MeshData loadValveAssembly(const std::string& objPath, const InlineFourEngineMotion& motion)
 {
-    const MeshData valve = loadObjObjects(assetPath(objPath), kValveObjects);
+    const MeshData valve = loadObjObjects(assetPath(objPath), valveObjects());
 
-    const MeshData spring = loadObjObjects(assetPath(objPath), kValveSpringObjects);
+    const MeshData spring = loadObjObjects(assetPath(objPath), valveSpringObjects());
 
     MeshData result;
 
@@ -161,8 +176,34 @@ MeshData loadEngineExhibitMesh(const std::string& partId, const std::string& obj
 }
 
 EngineAnimationMeshes::EngineAnimationMeshes()
-    : piston(loadPartObjectsOrBox(kPistonAssemblyId, kPistonObjects)),
-      connectingRod(loadPartObjectsOrBox(kPistonAssemblyId, kConnectingRodObjects)),
-      valve(loadPartObjectsOrBox(kValveId, kValveObjects)),
-      valveSpring(loadPartObjectsOrBox(kValveId, kValveSpringObjects)), camshaft(loadPartOrBox(kCamshaftId))
+    : piston(loadPartObjectsOrBox(kPistonAssemblyId, pistonObjects())),
+      connectingRod(loadPartObjectsOrBox(kPistonAssemblyId, connectingRodObjects())),
+      valve(loadPartObjectsOrBox(kValveId, valveObjects())),
+      valveSpring(loadPartObjectsOrBox(kValveId, valveSpringObjects())), camshaft(loadPartOrBox(kCamshaftId))
 {}
+
+std::vector<MeshPiece> EngineAnimationMeshes::piecesOf(const std::string& partId, const Mesh& exhibitMesh,
+                                                       const InlineFourEngineMotion& motion) const
+{
+    std::vector<MeshPiece> pieces;
+    if (partId == kCrankshaftId) {
+        pieces.push_back({&exhibitMesh, motion.crankshaft});
+    } else if (partId == kPistonAssemblyId) {
+        for (const CylinderMotion& cylinder : motion.cylinders) {
+            pieces.push_back({&piston, cylinder.piston});
+            pieces.push_back({&connectingRod, cylinder.connectingRod});
+        }
+    } else if (partId == kCamshaftId) {
+        for (const glm::mat4& transform : motion.camshafts) {
+            pieces.push_back({&camshaft, transform});
+        }
+    } else if (partId == kValveId) {
+        for (const ValveMotion& placement : motion.valves) {
+            pieces.push_back({&valve, placement.valve});
+            pieces.push_back({&valveSpring, placement.spring});
+        }
+    } else {
+        pieces.push_back({&exhibitMesh, glm::mat4(1.0f)});
+    }
+    return pieces;
+}

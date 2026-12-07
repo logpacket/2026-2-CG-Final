@@ -16,6 +16,7 @@
 #include "exhibition/exhibits/ExhibitSet.h"
 #include "exhibition/exhibits/PartInteraction.h"
 #include "exhibition/room/ExhibitionRoom.h"
+#include "exhibition/room/RoomLighting.h"
 #include "exhibition/ui/AssemblyPanel.h"
 #include "exhibition/ui/DebugPanel.h"
 
@@ -38,7 +39,9 @@ private:
     void moveCamera(const InputState& input);
     void handleKeys();
     void render();
+    void drawExhibits();
     void drawUi();
+    void applyAssemblyRequests();
     InputState sceneInput() const;
     glm::vec2 moveAxes() const;
     float climbAxis() const;
@@ -49,7 +52,12 @@ private:
 
     void renderAssemblyPreview();
     ui::AssemblyPanelInfo assemblyPanelInfo() const;
-    std::vector<Transform> explodedDisplayTransforms() const;
+    std::vector<Transform> displayTransforms() const;
+
+    // 부품을 옮기거나 조립하는 중도, 엔진이 도는 중도 아니다. 분해도를 펼치려면 이래야 한다.
+    bool exhibitsAtRest() const;
+    bool isShowingExplodedView() const;
+    bool canStartEngine() const;
 
     Window window_;
     ImGuiLayer imgui_;
