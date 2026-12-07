@@ -291,7 +291,7 @@ void main()
                  ambientLight(n, v, nDotV, albedo, roughness, f0, bounceIrradiance);
 
     color = toneMapAces(color * uExposure);
-    float rim = pow(1.0 - nDotV, kXrayRimPower);
+    float rim = pow(clamp(1.0 - nDotV, 0.0, 1.0), kXrayRimPower);
     float opacity = uOpacity * mix(1.0, mix(kXrayFaceOpacity, kXrayRimOpacity, rim), uXray);
     outColor = vec4(pow(color, vec3(1.0 / kGamma)), opacity);
 }

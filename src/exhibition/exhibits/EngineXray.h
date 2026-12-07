@@ -12,7 +12,6 @@ public:
     void setEnabled(bool enabled) { enabled_ = enabled; }
     void update(float deltaSeconds);
 
-    bool enabled() const { return enabled_; }
     float amount() const;
 
 private:

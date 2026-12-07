@@ -22,6 +22,7 @@
 // 주의: draw 에 넘긴 Mesh 와 Material 의 텍스처는 endFrame 까지 살아 있어야 한다.
 //       반투명(drawTransparent) 물체는 그림자를 드리우지 않는다.
 //       drawXray 물체는 맨 마지막에 그리고, 서로 겹쳐도 카메라에 가장 가까운 면 한 겹만 비친다.
+//       그래서 X-ray 물체보다 앞에 있는 반투명 물체에도 X-ray 물체가 옅게 덮인다.
 class Renderer {
 public:
     Renderer();

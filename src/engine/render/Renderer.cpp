@@ -44,6 +44,7 @@ void setOpaqueState()
     glFrontFace(GL_CCW);
     glDisable(GL_BLEND);
     glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_STENCIL_TEST);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 }
 
@@ -211,6 +212,11 @@ void Renderer::renderXray()
 
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDepthFunc(GL_LEQUAL);
+    // 주의: 맞닿은 외피 면은 깊이가 같아 둘 다 통과하므로, 스텐실로 픽셀마다 한 번만 섞는다.
+    glEnable(GL_STENCIL_TEST);
+    glStencilMask(0xFF);
+    glStencilFunc(GL_EQUAL, 0, 0xFF);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
     setBlendState();
     for (const DrawCall& call : drawCalls_) {
         if (call.isXray()) {
