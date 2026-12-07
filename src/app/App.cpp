@@ -2,7 +2,6 @@
 
 #include "engine/gfx/GlCheck.h"
 #include "engine/gfx/Material.h"
-#include "engine/interaction/Assembly.h"
 #include "engine/scene/Camera.h"
 
 #include <GLFW/glfw3.h>
@@ -13,9 +12,9 @@
 #include <glm/matrix.hpp>
 #include <glm/vec3.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -110,16 +109,10 @@ void App::moveCamera(const InputState& input)
     cameraController_.setCollisionEnabled(settings_.cameraCollisionEnabled);
     if (settings_.cameraCollisionEnabled) {
         const std::vector<Transform> transforms = explodedDisplayTransforms();
-        const std::optional<std::size_t> held =
-            partInteraction_.isGrabbing() ? partInteraction_.selected() : std::nullopt;
-        const auto isHeld = [&](std::size_t i) {
-            const Assembly& assembly = partInteraction_.assembly();
-            return held.has_value() &&
-                   assembly.rootOf(exhibits_.id(i)) == assembly.rootOf(exhibits_.id(*held));
-        };
+        const std::vector<std::size_t> held = partInteraction_.heldIndices(exhibits_);
         exhibitsAsShown.reserve(exhibits_.size());
         for (std::size_t i = 0; i < exhibits_.size(); ++i) {
-            if (isHeld(i)) {
+            if (std::find(held.begin(), held.end(), i) != held.end()) {
                 continue;
             }
             exhibitsAsShown.push_back(exhibits_[i]);

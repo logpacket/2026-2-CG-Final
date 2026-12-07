@@ -46,29 +46,6 @@ struct SettledBody {
     float penetrationMeters = 0.0f;
 };
 
-Aabb grown(Aabb box, float meters)
-{
-    box.min -= glm::vec3(meters);
-    box.max += glm::vec3(meters);
-    return box;
-}
-
-bool contains(const Aabb& outer, const Aabb& inner)
-{
-    return !outer.isEmpty() && outer.min.x <= inner.min.x && outer.min.y <= inner.min.y &&
-           outer.min.z <= inner.min.z && inner.max.x <= outer.max.x && inner.max.y <= outer.max.y &&
-           inner.max.z <= outer.max.z;
-}
-
-Aabb boundsOf(const Triangle& triangle)
-{
-    Aabb box;
-    box.expand(triangle.a);
-    box.expand(triangle.b);
-    box.expand(triangle.c);
-    return box;
-}
-
 std::optional<BodyContact> contactWith(const Capsule& body, const Triangle& triangle)
 {
     const glm::vec3 normal = glm::cross(triangle.b - triangle.a, triangle.c - triangle.a);
@@ -124,7 +101,7 @@ public:
             for (const Triangle& triangleModel :
                  obstacle.bvh->trianglesNear(regionWorld.transformed(obstacle.modelFromWorld))) {
                 triangles_.push_back(triangleModel.transformed(obstacle.worldFromModel));
-                bounds_.push_back(boundsOf(triangles_.back()));
+                bounds_.push_back(triangles_.back().bounds());
             }
         }
     }
@@ -132,8 +109,8 @@ public:
     std::optional<BodyContact> deepestContact(const Capsule& body)
     {
         const Aabb bodyBounds = body.bounds();
-        if (!contains(region_, bodyBounds)) {
-            gather(grown(bodyBounds, kGatherMarginMeters));
+        if (!region_.contains(bodyBounds)) {
+            gather(bodyBounds.grown(kGatherMarginMeters));
         }
         std::optional<BodyContact> deepest;
         for (std::size_t i = 0; i < triangles_.size(); ++i) {
@@ -201,7 +178,7 @@ glm::vec3 moveCameraBody(const glm::vec3& from, const glm::vec3& to, const Camer
     const Aabb endBounds = cameraBodyAt(from + step * static_cast<float>(stepCount), body).bounds();
     sweptBounds.expand(endBounds.min);
     sweptBounds.expand(endBounds.max);
-    surfaces.gather(grown(sweptBounds, kGatherMarginMeters));
+    surfaces.gather(sweptBounds.grown(kGatherMarginMeters));
 
     const std::optional<BodyContact> startContact = surfaces.deepestContact(cameraBodyAt(from, body));
     SettledBody current{from, startContact.has_value() ? startContact->pushMeters : 0.0f};

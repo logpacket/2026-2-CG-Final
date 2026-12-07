@@ -19,6 +19,8 @@ struct Aabb {
 
     bool isEmpty() const;
     bool overlaps(const Aabb& other) const;
+    bool contains(const Aabb& inner) const;
+    Aabb grown(float margin) const;
     glm::vec3 center() const;
     glm::vec3 size() const;
 

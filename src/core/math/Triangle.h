@@ -15,6 +15,7 @@ struct Triangle {
     glm::vec3 c{0.0f};
 
     Triangle transformed(const glm::mat4& matrix) const;
+    Aabb bounds() const;
     bool overlaps(const Triangle& other) const;
     bool overlaps(const Aabb& box) const;
 };

@@ -23,6 +23,7 @@ public:
     bool isGrabbing() const { return dragger_.isGrabbing(); }
     bool isBusy() const { return autoAssembling_ || !assemblyAnimations_.empty(); }
     const Assembly& assembly() const { return assembly_; }
+    std::vector<std::size_t> heldIndices(const ExhibitSet& exhibits) const;
 
     void rememberInitialTransforms(const ExhibitSet& exhibits);
     void startAutoAssembly(ExhibitSet& exhibits, const Aabb& standBounds, bool avoidOverlap);

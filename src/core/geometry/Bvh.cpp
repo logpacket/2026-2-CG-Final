@@ -159,11 +159,7 @@ std::vector<Triangle> Bvh::trianglesNear(const Aabb& boxModel) const
         }
         for (std::uint32_t i = 0; i < node.triangleCount; ++i) {
             const Triangle& triangle = triangles_[node.firstTriangle + i];
-            Aabb triangleBounds;
-            triangleBounds.expand(triangle.a);
-            triangleBounds.expand(triangle.b);
-            triangleBounds.expand(triangle.c);
-            if (triangleBounds.overlaps(boxModel)) {
+            if (triangle.bounds().overlaps(boxModel)) {
                 found.push_back(triangle);
             }
         }

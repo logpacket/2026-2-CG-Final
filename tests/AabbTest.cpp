@@ -82,3 +82,35 @@ TEST_CASE(overlapsCountsTouchingButNotSeparatedBoxes)
     CHECK(!box.overlaps(separated));
     CHECK(!box.overlaps(Aabb{}));
 }
+
+TEST_CASE(containsNeedsTheWholeInnerBox)
+{
+    Aabb outer;
+    outer.expand(glm::vec3(0.0f));
+    outer.expand(glm::vec3(2.0f));
+
+    Aabb inside;
+    inside.expand(glm::vec3(0.5f));
+    inside.expand(glm::vec3(2.0f));
+
+    Aabb sticksOut;
+    sticksOut.expand(glm::vec3(1.0f));
+    sticksOut.expand(glm::vec3(1.0f, 2.5f, 1.0f));
+
+    CHECK(outer.contains(inside));
+    CHECK(!outer.contains(sticksOut));
+    CHECK(!Aabb{}.contains(inside));
+}
+
+TEST_CASE(grownMovesEveryFaceOutward)
+{
+    Aabb box;
+    box.expand(glm::vec3(0.0f));
+    box.expand(glm::vec3(1.0f));
+
+    const Aabb bigger = box.grown(0.5f);
+    CHECK_NEAR(bigger.min.x, -0.5, kEpsilon);
+    CHECK_NEAR(bigger.min.y, -0.5, kEpsilon);
+    CHECK_NEAR(bigger.max.z, 1.5, kEpsilon);
+    CHECK(bigger.contains(box));
+}
