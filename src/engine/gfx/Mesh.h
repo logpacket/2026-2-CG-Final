@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/geometry/MeshData.h"
+#include "core/math/Aabb.h"
 
 #include <glad/glad.h>
 
@@ -21,6 +22,9 @@ public:
 
     void draw() const;
 
+    // 모델 공간의 경계 상자. 그림자 맵에 그릴 물체를 고를 때 쓴다.
+    const Aabb& localBounds() const { return localBounds_; }
+
 private:
     void release();
 
@@ -28,4 +32,5 @@ private:
     GLuint vbo_ = 0;
     GLuint ebo_ = 0;
     GLsizei indexCount_ = 0;
+    Aabb localBounds_;
 };

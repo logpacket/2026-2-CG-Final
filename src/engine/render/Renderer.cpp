@@ -1,8 +1,10 @@
 #include "engine/render/Renderer.h"
 
 #include "core/AssetPath.h"
+#include "core/math/Aabb.h"
 #include "engine/gfx/GlCheck.h"
 #include "engine/gfx/Texture.h"
+#include "engine/render/ShadowMath.h"
 
 #include <glad/glad.h>
 #include <glm/exponential.hpp>
@@ -19,22 +21,48 @@ namespace {
 
 constexpr float kGamma = 2.2f;
 constexpr int kBaseColorMapUnit = 0;
+constexpr int kShadowMapUnit = 1;
+constexpr int kShadowMapSize = 1024;  // 텍셀 하나가 받침대 위에서 약 1 cm 를 덮는다
+// 그림자 맵에 깊이를 그릴 때 기울기에 비례해 조금 뒤로 민다. 표면이 자기 그림자에 가려 줄무늬가 생기는 것(섀도 애크니)을 막는다.
+constexpr float kShadowSlopeOffset = 2.0f;
+constexpr float kShadowConstantOffset = 4.0f;
 
 glm::vec3 srgbToLinear(const glm::vec3& color)
 {
     return glm::pow(color, glm::vec3(kGamma));
 }
 
+// ImGui 가 매 프레임 GL 상태를 바꾸므로 앞의 상태를 가정하지 않고 그릴 때마다 다시 설정한다.
+void setOpaqueState()
+{
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    glFrontFace(GL_CCW);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+}
+
 }  // namespace
 
-Renderer::Renderer() : shader_(assetPath("shaders/pbr.vert"), assetPath("shaders/pbr.frag"))
+Renderer::Renderer()
+    : shader_(assetPath("shaders/pbr.vert"), assetPath("shaders/pbr.frag")),
+      shadowShader_(assetPath("shaders/shadow.vert"), assetPath("shaders/shadow.frag")),
+      shadowMap_(kShadowMapSize, static_cast<int>(kMaxShadowCasters))
 {
     localLightUniforms_.reserve(kMaxLocalLights);
     for (std::size_t i = 0; i < kMaxLocalLights; ++i) {
         const std::string prefix = "uLocalLights[" + std::to_string(i) + "].";
         localLightUniforms_.push_back({prefix + "positionWorld", prefix + "directionWorld", prefix + "color",
                                        prefix + "rangeMeters", prefix + "cosInner", prefix + "cosOuter",
-                                       prefix + "sourceRadius"});
+                                       prefix + "sourceRadius", prefix + "shadowIndex"});
+    }
+    shadowUniforms_.reserve(kMaxShadowCasters);
+    for (std::size_t i = 0; i < kMaxShadowCasters; ++i) {
+        const std::string prefix = "uShadows[" + std::to_string(i) + "].";
+        shadowUniforms_.push_back({prefix + "viewProjection", prefix + "texelAngle"});
     }
 }
 
@@ -43,61 +71,119 @@ void Renderer::beginFrame(const Camera& camera, const Lighting& lighting, const 
 {
     assert(!inFrame_);
     inFrame_ = true;
-
-    glViewport(0, 0, framebufferSize.x, framebufferSize.y);
-    glDepthMask(GL_TRUE);
-    glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-    // 주의: ImGui 가 매 프레임 GL 상태를 바꾸므로 앞의 상태를 가정하지 않고 매번 다시 설정한다.
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LESS);
-    glEnable(GL_CULL_FACE);
-    glCullFace(GL_BACK);
-    glFrontFace(GL_CCW);
-    glDisable(GL_BLEND);
-    glDisable(GL_SCISSOR_TEST);
-    shader_.bind();
-    shader_.setMat4("uViewProjection", camera.viewProjection(aspectRatio(framebufferSize)));
-    shader_.setVec3("uCameraPositionWorld", camera.position);
-    shader_.setVec3("uLightDirectionWorld", lighting.directional.direction);
-    shader_.setVec3("uLightColor", srgbToLinear(lighting.directional.color) * lighting.directional.intensity);
-    shader_.setVec3("uAmbientSkyColor", srgbToLinear(lighting.ambientSkyColor));
-    shader_.setVec3("uAmbientGroundColor", srgbToLinear(lighting.ambientGroundColor));
-    shader_.setFloat("uExposure", lighting.exposure);
-    shader_.setInt("uBaseColorMap", kBaseColorMapUnit);
-    setLocalLights(lighting.localLights);
+    camera_ = camera;
+    lighting_ = lighting;
+    framebufferSize_ = framebufferSize;
+    clearColor_ = clearColor;
+    drawCalls_.clear();
 }
 
 void Renderer::draw(const Mesh& mesh, const Material& material, const glm::mat4& model)
 {
     assert(inFrame_);
-    drawMesh(mesh, material, model, 1.0f);
+    drawCalls_.push_back({&mesh, material, model, 1.0f});
 }
 
 void Renderer::drawTransparent(const Mesh& mesh, const Material& material, const glm::mat4& model,
                                float opacity)
 {
     assert(inFrame_);
-
-    glEnable(GL_BLEND);
-    glBlendEquation(GL_FUNC_ADD);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
-
-    drawMesh(mesh, material, model, opacity);
-
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
+    drawCalls_.push_back({&mesh, material, model, opacity});
 }
 
-void Renderer::drawMesh(const Mesh& mesh, const Material& material, const glm::mat4& model, float opacity)
+void Renderer::endFrame()
 {
-    shader_.setMat4("uModel", model);
-    shader_.setMat3("uNormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
+    assert(inFrame_);
+    inFrame_ = false;
+    const std::vector<int> shadowIndices = renderShadowMaps();
+    renderScene(shadowIndices);
+    drawCalls_.clear();
+    VE_GL_CHECK();
+}
+
+std::vector<int> Renderer::renderShadowMaps()
+{
+    std::vector<int> shadowIndices(lighting_.localLights.size(), -1);
+    setOpaqueState();
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(kShadowSlopeOffset, kShadowConstantOffset);
+    shadowShader_.bind();
+
+    int nextLayer = 0;
+    for (std::size_t i = 0; i < lighting_.localLights.size() && i < kMaxLocalLights; ++i) {
+        const LocalLight& light = lighting_.localLights[i];
+        if (!light.castsShadow || nextLayer >= shadowMap_.layerCount()) {
+            continue;
+        }
+        shadowMap_.bindLayerForWriting(nextLayer);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        shadowShader_.setMat4("uLightViewProjection", spotShadowViewProjection(light));
+        for (const DrawCall& call : drawCalls_) {
+            if (call.opacity < 1.0f) {
+                continue;  // 반투명은 그림자를 드리우지 않는다
+            }
+            // 원뿔 밖 물체는 이 광원의 빛을 가리지 못하므로 건너뛴다
+            const Aabb bounds = call.mesh->localBounds().transformed(call.model);
+            if (!sphereTouchesSpotCone(bounds.center(), 0.5f * glm::length(bounds.size()), light)) {
+                continue;
+            }
+            shadowShader_.setMat4("uModel", call.model);
+            call.mesh->draw();
+        }
+        shadowIndices[i] = nextLayer;
+        ++nextLayer;
+    }
+
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return shadowIndices;
+}
+
+void Renderer::renderScene(const std::vector<int>& shadowIndices)
+{
+    glViewport(0, 0, framebufferSize_.x, framebufferSize_.y);
+    setOpaqueState();
+    glClearColor(clearColor_.r, clearColor_.g, clearColor_.b, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    shader_.bind();
+    shader_.setMat4("uViewProjection", camera_.viewProjection(aspectRatio(framebufferSize_)));
+    shader_.setVec3("uCameraPositionWorld", camera_.position);
+    shader_.setVec3("uLightDirectionWorld", lighting_.directional.direction);
+    shader_.setVec3("uLightColor", srgbToLinear(lighting_.directional.color) * lighting_.directional.intensity);
+    shader_.setVec3("uAmbientSkyColor", srgbToLinear(lighting_.ambientSkyColor));
+    shader_.setVec3("uAmbientGroundColor", srgbToLinear(lighting_.ambientGroundColor));
+    shader_.setFloat("uExposure", lighting_.exposure);
+    shader_.setInt("uBaseColorMap", kBaseColorMapUnit);
+    shader_.setInt("uShadowMaps", kShadowMapUnit);
+    shadowMap_.bindForReading(kShadowMapUnit);
+    setLocalLights(lighting_.localLights, shadowIndices);
+
+    for (const DrawCall& call : drawCalls_) {
+        const bool transparent = call.opacity < 1.0f;
+        if (transparent) {
+            glEnable(GL_BLEND);
+            glBlendEquation(GL_FUNC_ADD);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(GL_FALSE);
+        }
+        drawMesh(call);
+        if (transparent) {
+            glDepthMask(GL_TRUE);
+            glDisable(GL_BLEND);
+        }
+    }
+}
+
+void Renderer::drawMesh(const DrawCall& call)
+{
+    const Material& material = call.material;
+    shader_.setMat4("uModel", call.model);
+    shader_.setMat3("uNormalMatrix", glm::transpose(glm::inverse(glm::mat3(call.model))));
     shader_.setVec3("uBaseColor", srgbToLinear(material.baseColor));
     shader_.setFloat("uMetallic", material.metallic);
     shader_.setFloat("uRoughness", material.roughness);
-    shader_.setFloat("uOpacity", opacity);
+    shader_.setFloat("uOpacity", call.opacity);
 
     const bool hasBaseColorMap = material.baseColorMap != nullptr;
     shader_.setInt("uHasBaseColorMap", hasBaseColorMap ? 1 : 0);
@@ -107,10 +193,10 @@ void Renderer::drawMesh(const Mesh& mesh, const Material& material, const glm::m
         shader_.setFloat("uBaseColorMapMeters", material.baseColorMapMeters);
     }
 
-    mesh.draw();
+    call.mesh->draw();
 }
 
-void Renderer::setLocalLights(const std::vector<LocalLight>& lights)
+void Renderer::setLocalLights(const std::vector<LocalLight>& lights, const std::vector<int>& shadowIndices)
 {
     assert(lights.size() <= kMaxLocalLights);
     const std::size_t count = std::min(lights.size(), kMaxLocalLights);
@@ -125,12 +211,13 @@ void Renderer::setLocalLights(const std::vector<LocalLight>& lights)
         shader_.setFloat(names.cosInner, std::cos(light.innerConeRadians));
         shader_.setFloat(names.cosOuter, std::cos(light.outerConeRadians));
         shader_.setFloat(names.sourceRadius, light.sourceRadiusMeters);
-    }
-}
 
-void Renderer::endFrame()
-{
-    assert(inFrame_);
-    inFrame_ = false;
-    VE_GL_CHECK();
+        const int shadowIndex = shadowIndices[i];
+        shader_.setInt(names.shadowIndex, shadowIndex);
+        if (shadowIndex >= 0) {
+            const ShadowUniforms& shadow = shadowUniforms_[static_cast<std::size_t>(shadowIndex)];
+            shader_.setMat4(shadow.viewProjection, spotShadowViewProjection(light));
+            shader_.setFloat(shadow.texelAngle, spotShadowTexelAngle(light, shadowMap_.size()));
+        }
+    }
 }

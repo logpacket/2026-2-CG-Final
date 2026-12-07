@@ -18,6 +18,10 @@ struct DirectionalLight {
 // 셰이더가 한 번에 받을 수 있는 위치 광원 수. pbr.frag 의 kMaxLocalLights 와 같아야 한다.
 constexpr std::size_t kMaxLocalLights = 32;
 
+// 그림자를 만드는 광원의 최대 수 (그림자 맵 장수). pbr.frag 의 kMaxShadowCasters 와 같아야 한다.
+// 넘치는 광원은 그림자 없이 그린다.
+constexpr std::size_t kMaxShadowCasters = 12;
+
 // 원뿔 반각이 이 값이면 사방으로 퍼지는 점광원이다.
 constexpr float kPointLightConeRadians = 3.14159265f;
 
@@ -38,6 +42,9 @@ struct LocalLight {
     // 광원 자체의 반지름. 0 이면 점. 크게 잡으면 형광등 패널처럼 매끈한 금속에 넓고 흐린 반사로 비친다
     // (작은 광원은 약한 빛도 금속의 한 점에 모여 반짝인다). 밝기의 거리 감쇠는 그대로 점광원처럼 계산한다.
     float sourceRadiusMeters = 0.0f;
+    // 그림자를 만들지. 스포트라이트만 지원한다 (원뿔 하나를 그림자 맵 한 장에 담는다).
+    // 원뿔이 넓을수록(약 80° 이상) 그림자 맵 해상도가 넓게 퍼져 그림자가 흐려진다.
+    bool castsShadow = false;
 };
 
 // 앰비언트는 위(하늘)에서 오는 빛과 아래(바닥)에서 튀어 오는 빛을 노멀 방향에 따라 섞는다 (반구 조명).
