@@ -18,7 +18,7 @@ std::vector<ExhibitSpec> exhibitSpecs()
         {"models/cylinder_block.obj", kDarkCeramicMetal, "cylinder_block"},
         {"models/cylinderHead.obj", kDarkCeramicMetal, "cylinder_head"},
         {"models/headCap.obj", kDarkCeramicMetal, "head_cap"},
-        {"models/camSharft.obj", kDarkGrayMetal, "camshaft"},
+        {"models/camShaft.obj", kDarkGrayMetal, "camshaft"},
         {"models/valve.obj", kDarkGrayMetal, "valve"},
         {"models/spark_plug.obj", kDarkGrayMetal, "spark_plug"},
         {"models/IntakeManifold.obj", kPolishedSteel, "intake_manifold"},
