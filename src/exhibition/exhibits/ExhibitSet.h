@@ -65,6 +65,6 @@ private:
     std::vector<Bvh> bvhs_;
     std::vector<SceneObject> objects_;
     std::vector<const SceneObject*> obstacles_;
-    float dragLiftTopMeters_ = 0.0f;  // 끄는 부품의 바닥을 이 높이(가장 높은 받침대 윗면)보다 위로 올린다
+    float dragLiftTopMeters_ = 0.0f;
     std::vector<std::string> partIds_;
 };

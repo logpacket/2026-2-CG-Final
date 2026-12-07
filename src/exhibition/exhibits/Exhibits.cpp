@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <iterator>
+#include <map>
 // 부품은 부품 받침대 0 번부터 하나씩 올린다. 0 번은 +Z 쪽(처음 카메라 쪽)이고 위에서 볼 때 반시계 방향으로 이어진다.
 // 모든 부품은 금속이다. 따로 정하지 않은 부품은 kDarkGrayMetal 을 쓴다 (MaterialPresets.h).
 std::vector<ExhibitSpec> exhibitSpecs()
@@ -41,10 +42,13 @@ std::vector<ExhibitSpec> exhibitSpecs()
 
 std::string exhibitDisplayName(const std::string& partId)
 {
-    for (const ExhibitSpec& spec : exhibitSpecs()) {
-        if (spec.id == partId) {
-            return spec.displayName;
+    static const std::map<std::string, std::string> names = [] {
+        std::map<std::string, std::string> byId;
+        for (const ExhibitSpec& spec : exhibitSpecs()) {
+            byId.emplace(spec.id, spec.displayName);
         }
-    }
-    return partId;
+        return byId;
+    }();
+    const auto name = names.find(partId);
+    return name != names.end() ? name->second : partId;
 }

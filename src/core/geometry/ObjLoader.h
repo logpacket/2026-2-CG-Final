@@ -16,8 +16,6 @@ MeshData loadObj(const std::string& path);
 // 스트림에서 읽는다 (테스트용). sourceName 은 오류 메시지에만 쓴다.
 MeshData parseObj(std::istream& in, const std::string& sourceName);
 
-// objectNames 에 든 오브젝트(o 줄)의 면만 읽는다. 정점은 파일 전체에서 세므로 면의 인덱스는 그대로 맞는다.
-// 고른 오브젝트에 면이 하나도 없으면 std::runtime_error 를 던진다.
 MeshData loadObjObjects(const std::string& path, const std::vector<std::string>& objectNames);
 MeshData parseObjObjects(std::istream& in, const std::string& sourceName,
                          const std::vector<std::string>& objectNames);

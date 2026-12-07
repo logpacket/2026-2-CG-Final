@@ -24,7 +24,6 @@ public:
     void start(std::vector<PartMove> moves);
     bool isRunning() const { return !moves_.empty(); }
 
-    // 시간을 진행하고 이번 프레임의 자세를 돌려준다. 끝나는 프레임에는 목표 자세를 돌려주고 멈춘다.
     std::vector<PartPose> update(float deltaSeconds);
 
 private:

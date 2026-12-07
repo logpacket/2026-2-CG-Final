@@ -54,7 +54,6 @@ private:
     ui::AssemblyPanelInfo assemblyPanelInfo() const;
     std::vector<Transform> displayTransforms() const;
 
-    // 부품을 옮기거나 조립하는 중도, 엔진이 도는 중도 아니다. 분해도를 펼치려면 이래야 한다.
     bool exhibitsAtRest() const;
     bool isShowingExplodedView() const;
     bool canStartEngine() const;

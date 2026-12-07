@@ -7,7 +7,7 @@
 namespace {
 
 constexpr double kEpsilon = 1e-5;
-constexpr float kExpectedSpreadMeters = 1.35f;  // 위 상자 바닥까지 0.5 + 틈 0.35 + 아래 상자 높이의 절반 0.5
+constexpr float kExpectedSpreadMeters = 0.5f + 0.35f + 0.5f;
 
 SceneObject unitBoxAt(const glm::vec3& position)
 {

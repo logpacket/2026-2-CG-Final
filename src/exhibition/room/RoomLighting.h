@@ -4,5 +4,4 @@
 
 #include "engine/render/Lighting.h"
 
-// 높이는 모두 바닥(y = 0) 기준이다.
 Lighting roomLighting(float ceilingMeters, float partsStandTopMeters, float engineStandTopMeters);
