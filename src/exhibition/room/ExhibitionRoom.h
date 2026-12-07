@@ -57,8 +57,7 @@ public:
     // 부품이 부딪히는 물체: 전시관(바닥·벽), 엔진 받침대, 부품 받침대
     std::vector<const SceneObject*> solidObjects() const;
 
-    // 1인칭 카메라가 부딪히는 것 (위에서 본 바닥 평면): 전시관 벽 안쪽 원과 부품 받침대 원 11개.
-    // 엔진 받침대는 넣지 않는다.
+    // 1인칭 카메라가 부딪히는 것 (위에서 본 바닥 평면): 전시관 벽 안쪽 원과, 받침대 원 12개(부품 11 + 엔진 1).
     CircleColliders cameraColliders() const { return cameraColliders_; }
 
     // 실내 전시관 조명. 받침대마다 위에서 비추는 스포트라이트, 천장 조명(아래로 넓게 퍼지는 스포트라이트),

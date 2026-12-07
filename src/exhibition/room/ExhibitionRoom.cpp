@@ -87,6 +87,20 @@ float innerWallRadius(const MeshData& mesh, const Aabb& bounds)
     return radius;
 }
 
+// 원기둥 모양 받침대를 위에서 본 원의 반지름 (모델 크기에서 구한다)
+float footprintRadius(const MeshData& mesh)
+{
+    const glm::vec3 size = computeBounds(mesh).size();
+    return glm::max(size.x, size.z) * 0.5f;
+}
+
+// 놓인 받침대를 위에서 본 원: 가운데는 월드 경계 상자의 가운데
+Circle footprintCircle(const SceneObject& object, float radius)
+{
+    const glm::vec3 center = worldBounds(object).center();
+    return {glm::vec2(center.x, center.z), radius};
+}
+
 // 바닥판 윗면의 높이: 모델 아래쪽 절반에 있는, 위를 향한 수평 삼각형 중 가장 높은 것.
 // 천장이나 벽 윗면처럼 위쪽 절반에 있는 면은 제외한다. 찾지 못하면 가장 낮은 점을 쓴다.
 float floorSurfaceHeight(const MeshData& mesh, const Aabb& bounds)
@@ -267,12 +281,11 @@ ExhibitionRoom::ExhibitionRoom(const MeshData& stageData, const MeshData& engine
     const Aabb stageWorld = worldBounds(stage_);
     cameraColliders_.boundary = {glm::vec2(stageWorld.center().x, stageWorld.center().z),
                                  innerWallRadius(stageData, stageBounds)};
-    const glm::vec3 standSize = computeBounds(partsStandData).size();
-    const float standRadius = glm::max(standSize.x, standSize.z) * 0.5f;
+    const float partsStandRadius = footprintRadius(partsStandData);
     for (const SceneObject& partsStand : partsStands_) {
-        const glm::vec3 center = worldBounds(partsStand).center();
-        cameraColliders_.obstacles.push_back({glm::vec2(center.x, center.z), standRadius});
+        cameraColliders_.obstacles.push_back(footprintCircle(partsStand, partsStandRadius));
     }
+    cameraColliders_.obstacles.push_back(footprintCircle(engineStand_, footprintRadius(engineStandData)));
 }
 
 std::vector<const SceneObject*> ExhibitionRoom::solidObjects() const
