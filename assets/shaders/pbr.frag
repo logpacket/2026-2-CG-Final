@@ -38,6 +38,7 @@ uniform int uLocalLightCount;
 uniform vec3 uBaseColor;
 uniform float uMetallic;
 uniform float uRoughness;
+uniform float uOpacity;
 
 uniform sampler2D uBaseColorMap;     // sRGB 텍스처라 읽으면 선형 색이 나온다
 uniform int uHasBaseColorMap;        // 0 이면 텍스처를 쓰지 않는다
@@ -242,5 +243,5 @@ void main()
                  ambientLight(n, v, nDotV, albedo, roughness, f0, bounceIrradiance);
 
     color = toneMapAces(color * uExposure);
-    outColor = vec4(pow(color, vec3(1.0 / kGamma)), 1.0);
+    outColor = vec4(pow(color, vec3(1.0 / kGamma)), uOpacity);
 }

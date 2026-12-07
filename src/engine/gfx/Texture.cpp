@@ -57,7 +57,8 @@ Image loadPpm(const std::string& path)
     }
     in.get();  // 헤더와 픽셀 데이터 사이의 공백 한 글자
 
-    const std::size_t byteCount = static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) * 3;
+    const std::size_t byteCount =
+        static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) * 3;
     image.rgb.resize(byteCount);
     in.read(reinterpret_cast<char*>(image.rgb.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
             static_cast<std::streamsize>(byteCount));

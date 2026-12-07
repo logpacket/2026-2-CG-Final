@@ -74,3 +74,52 @@ TEST_CASE(placedOnFloorWithEmptyBoundsUsesFloorSpot)
     const Transform transform = placedOnFloor(Transform{}, Aabb{}, glm::vec2(2.0f, -1.0f));
     CHECK_VEC3_NEAR(transform.position, glm::vec3(2.0f, 0.0f, -1.0f), kEpsilon);
 }
+
+TEST_CASE(composeTransformsCombinesTranslation)
+{
+    Transform parent;
+    parent.position = glm::vec3(3.0f, 2.0f, 1.0f);
+
+    Transform local;
+    local.position = glm::vec3(1.0f, 2.0f, 3.0f);
+
+    const Transform result = composeTransforms(parent, local);
+
+    CHECK_VEC3_NEAR(result.position, glm::vec3(4.0f, 4.0f, 4.0f), kEpsilon);
+}
+
+TEST_CASE(composeTransformsAppliesParentRotation)
+{
+    Transform parent;
+    parent.rotation = glm::angleAxis(kQuarterTurnRadians, glm::vec3(0.0f, 1.0f, 0.0f));
+
+    Transform local;
+    local.position = glm::vec3(1.0f, 0.0f, 0.0f);
+
+    const Transform result = composeTransforms(parent, local);
+
+    CHECK_VEC3_NEAR(result.position, glm::vec3(0.0f, 0.0f, -1.0f), kEpsilon);
+    CHECK_NEAR(glm::dot(result.rotation, parent.rotation), 1.0, kEpsilon);
+}
+
+TEST_CASE(composeTransformsMatchesMatrixMultiplication)
+{
+    Transform parent;
+    parent.position = glm::vec3(1.0f, 2.0f, 3.0f);
+    parent.rotation = glm::angleAxis(kQuarterTurnRadians, glm::vec3(0.0f, 1.0f, 0.0f));
+    parent.scale = glm::vec3(2.0f);
+
+    Transform local;
+    local.position = glm::vec3(1.0f, 0.0f, 0.0f);
+    local.rotation = glm::angleAxis(kQuarterTurnRadians, glm::vec3(1.0f, 0.0f, 0.0f));
+    local.scale = glm::vec3(0.5f);
+
+    const Transform result = composeTransforms(parent, local);
+    const glm::mat4 expected = parent.matrix() * local.matrix();
+
+    const glm::vec3 point(1.0f, 2.0f, 3.0f);
+
+    CHECK_VEC3_NEAR(result.position, glm::vec3(1.0f, 2.0f, 1.0f), kEpsilon);
+    CHECK_VEC3_NEAR(result.scale, glm::vec3(1.0f), kEpsilon);
+    CHECK_VEC3_NEAR(apply(result.matrix(), point), apply(expected, point), kEpsilon);
+}
