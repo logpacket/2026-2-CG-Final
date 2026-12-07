@@ -141,6 +141,7 @@ LocalLight aimedSpotLight(const glm::vec3& position, const glm::vec3& target, fl
     light.outerConeRadians = std::atan(radiusMeters / distance);
     light.innerConeRadians = light.outerConeRadians * kSpotSoftness;
     light.sourceRadiusMeters = kSpotLightSourceRadiusMeters;
+    light.castsShadow = true;  // 받침대 위 부품의 그림자가 받침대 윗면에 떨어진다
     return light;
 }
 

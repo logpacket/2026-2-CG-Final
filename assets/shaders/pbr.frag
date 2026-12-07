@@ -5,6 +5,7 @@
 //             방향광 하나 + 위치가 있는 광원(점광원·스포트라이트) 여러 개. 모두 같은 BRDF 로 계산한다
 //   앰비언트: 반구(하늘·바닥) 조명. 확산은 노멀 방향, 반사는 반사 방향의 색을 쓴다
 //             스포트라이트가 비추는 곳은 아래(바닥·받침대)에서 튀어 오르는 빛만큼 바닥 색을 밝힌다
+//   그림자  : 그림자 맵이 있는 스포트라이트는 광원 시점 깊이와 비교해 가려진 만큼 그 빛을 뺀다 (PCF 3×3)
 //   텍스처  : (있으면) 색 텍스처를 물체 공간에서 트라이플래너로 투영해 baseColor 와 섞는다
 //   출력    : 노출 → ACES 톤 매핑 → 감마 2.2
 // 입력 색(uBaseColor, 조명 색)은 모두 선형 공간이다. sRGB → 선형 변환은 렌더러가 한다.
@@ -30,10 +31,20 @@ struct LocalLight {
     float cosInner;       // 원뿔 안쪽 반각의 cos. 이 안은 최대 밝기
     float cosOuter;       // 원뿔 바깥쪽 반각의 cos. 이 밖은 0
     float sourceRadius;   // 광원 자체의 반지름(m). 클수록 금속에 비치는 하이라이트가 넓고 흐려진다
+    int shadowIndex;      // uShadows · uShadowMaps 의 장 번호. -1 이면 그림자가 없다
 };
 const int kMaxLocalLights = 32;  // Lighting.h 의 kMaxLocalLights 와 같아야 한다
 uniform LocalLight uLocalLights[kMaxLocalLights];
 uniform int uLocalLightCount;
+
+// 그림자 맵 한 장의 정보
+struct ShadowCaster {
+    mat4 viewProjection;  // 월드 → 광원 클립 공간 (그림자 맵을 그릴 때 쓴 것과 같다)
+    float texelAngle;     // 텍셀 하나가 광원에서 1 m 떨어진 곳에서 덮는 길이. 거리를 곱하면 텍셀 크기(m)
+};
+const int kMaxShadowCasters = 12;  // Lighting.h 의 kMaxShadowCasters 와 같아야 한다
+uniform ShadowCaster uShadows[kMaxShadowCasters];
+uniform sampler2DArrayShadow uShadowMaps;  // 비교 모드라 읽으면 깊이 대신 가시성(0 ~ 1)이 나온다
 
 uniform vec3 uBaseColor;
 uniform float uMetallic;
@@ -56,6 +67,9 @@ const float kMinDistance2 = 0.01;   // 광원에 아주 가까운 곳(10 cm 안)
 // 금속은 퍼지는 빛이 없어 스포트라이트를 직접 받는 곳은 작은 하이라이트로만 보인다. 실제로는 아래의 밝게 비친
 // 받침대가 금속 표면에 비쳐 전시물 전체가 밝아 보이므로, 그 반사를 앰비언트의 바닥 색으로 흉내 낸다.
 const float kLocalBounceAlbedo = 0.2;
+// 그림자 맵을 읽을 위치를 노멀 방향으로 텍셀 몇 개만큼 띄운다. 표면이 자기 그림자에 가려 줄무늬가 생기는 것을 막는다.
+// 너무 크면 그림자가 물체에서 떨어져 보인다 (피터 패닝).
+const float kShadowNormalOffsetTexels = 1.5;
 const vec3 kDielectricF0 = vec3(0.04);  // 비금속은 정면에서 약 4% 만 반사한다
 const float kSharpestHorizon = 0.03;    // 매끈한 금속에 비치는 지평선의 번짐 폭
 const float kTriplanarSharpness = 4.0;  // 클수록 세 투영 방향이 섞이는 경계가 좁다
@@ -161,6 +175,31 @@ float coneFalloff(vec3 toSurface, vec3 spotDirection, float cosInner, float cosO
 }
 
 // bounceIrradiance: 이 위치에 빛을 향한 면이 받는 위치 광원의 빛 합 (노멀과 무관). 되튀는 빛 계산에 쓴다.
+// 그림자 맵에서 본 가시성: 1 = 광원이 다 보임, 0 = 다 가려짐. 주변 3×3 텍셀을 비교해 평균을 내 경계를 흐린다 (PCF).
+// 텍스처의 선형 필터가 텍셀마다 이웃 4 개를 한 번 더 섞어 준다.
+float shadowVisibility(int shadowIndex, vec3 position, vec3 n, float lightDistance)
+{
+    float texelMeters = lightDistance * uShadows[shadowIndex].texelAngle;
+    vec3 offsetPosition = position + n * texelMeters * kShadowNormalOffsetTexels;
+    vec4 clip = uShadows[shadowIndex].viewProjection * vec4(offsetPosition, 1.0);
+    if (clip.w <= 0.0) {
+        return 1.0;
+    }
+    vec3 coord = clip.xyz / clip.w * 0.5 + 0.5;
+    if (coord.z >= 1.0) {
+        return 1.0;  // 그림자 맵의 깊이 범위 밖
+    }
+    vec2 texel = 1.0 / vec2(textureSize(uShadowMaps, 0).xy);
+    float visible = 0.0;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            vec2 uv = coord.xy + vec2(float(x), float(y)) * texel;
+            visible += texture(uShadowMaps, vec4(uv, float(shadowIndex), coord.z));
+        }
+    }
+    return visible / 9.0;
+}
+
 vec3 localLights(vec3 position, vec3 n, vec3 v, float nDotV, vec3 albedo, float roughness, vec3 f0,
                  out vec3 bounceIrradiance)
 {
@@ -178,10 +217,14 @@ vec3 localLights(vec3 position, vec3 n, vec3 v, float nDotV, vec3 albedo, float 
                                     uLocalLights[i].cosOuter);
         if (falloff > 0.0) {
             vec3 irradiance = uLocalLights[i].color * falloff;
+            // 되튀는 빛은 아래 받침대·바닥에서 오므로, 이 점이 그림자 속이어도 줄이지 않는다
+            bounceIrradiance += irradiance;
+            if (uLocalLights[i].shadowIndex >= 0) {
+                irradiance *= shadowVisibility(uLocalLights[i].shadowIndex, position, n, lightDistance);
+            }
             // 광원이 보이는 크기(반지름 / 거리)만큼 하이라이트를 넓힌다
             float sourceAlpha = uLocalLights[i].sourceRadius / (2.0 * max(lightDistance, kMinDot));
             color += shadeLight(n, v, nDotV, l, irradiance, albedo, roughness, f0, sourceAlpha);
-            bounceIrradiance += irradiance;
         }
     }
     return color;
