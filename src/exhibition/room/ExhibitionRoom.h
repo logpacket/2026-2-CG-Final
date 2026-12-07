@@ -53,6 +53,7 @@ public:
 
     // 부품 받침대 윗면의 높이(바닥 기준). 부품은 이 높이 위에 놓는다.
     float partsStandTopMeters() const;
+    float ceilingMeters() const;
 
     // 부품이 부딪히는 물체: 전시관(바닥·벽), 엔진 받침대, 부품 받침대
     std::vector<const SceneObject*> solidObjects() const;
