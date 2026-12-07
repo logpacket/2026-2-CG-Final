@@ -11,6 +11,7 @@
 #include <limits>
 #include <utility>
 
+// 주의: 전시관 바닥이 y = 0 이라고 본다 (ExhibitionRoom 이 바닥판 윗면을 0 에 맞춘다).
 constexpr float kLowestEyeMeters = 1.5f;
 constexpr float kCeilingHeadroomMeters = 6.0f;
 

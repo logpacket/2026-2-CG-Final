@@ -1,4 +1,4 @@
-// 1인칭(FPS) 카메라 조작. 카메라 위치에서 고개를 돌리고(yaw·pitch), 바닥과 평행하게 걸어 다닌다.
+// 1인칭(FPS) 카메라 조작. 카메라 위치에서 고개를 돌리고(yaw·pitch), 바닥과 평행하게 걸어 다니고, 위아래로 오르내린다.
 #pragma once
 
 #include "engine/scene/Camera.h"

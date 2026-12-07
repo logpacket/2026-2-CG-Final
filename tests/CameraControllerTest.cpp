@@ -124,3 +124,11 @@ TEST_CASE(climbingKeepsWallCollision)
     CHECK(controller.firstPerson().position().z > start.z - 3.0f);
     CHECK(controller.firstPerson().position().y > start.y);
 }
+
+TEST_CASE(ceilingBelowLowestEyeKeepsEyeAtLowest)
+{
+    CameraController controller;
+    controller.setCeiling(3.0f);
+    controller.update(InputState{}, glm::vec2(0.0f), 1.0f, false, 1.0f);
+    CHECK_NEAR(controller.firstPerson().position().y, kLowestEyeMeters, kEpsilon);
+}
