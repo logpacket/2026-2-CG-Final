@@ -52,7 +52,8 @@ void drawAssemblyPanel(const AssemblyPanelInfo& info, AssemblyPanelSettings& set
         ImGui::TextUnformatted("Exploded View");
         ImGui::SetNextItemWidth(-1.0f);
 
-        ImGui::SliderFloat("##ExplodedAmount", &settings.explodedAmount, 0.0f, 1.0f, "%.2f");
+        ImGui::SliderFloat("##ExplodedAmount", &settings.explodedAmount, 0.0f, 1.0f, "%.2f",
+                           ImGuiSliderFlags_NoInput);
 
         ImGui::TextDisabled("0: Assembled");
         ImGui::TextDisabled("1: Fully exploded");
@@ -85,7 +86,7 @@ void drawAssemblyPanel(const AssemblyPanelInfo& info, AssemblyPanelSettings& set
 
         ImGui::SetNextItemWidth(-1.0f);
 
-        ImGui::SliderFloat("##EngineRPM", &settings.rpm, 10.0f, 180.0f, "%.0f RPM");
+        ImGui::SliderFloat("##EngineRPM", &settings.rpm, 10.0f, 180.0f, "%.0f RPM", ImGuiSliderFlags_NoInput);
 
         if (info.engineRunning) {
             if (ImGui::Button("Stop Engine", ImVec2(-1.0f, 32.0f))) {
