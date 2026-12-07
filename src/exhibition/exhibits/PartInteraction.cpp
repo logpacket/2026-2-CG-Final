@@ -58,6 +58,11 @@ void PartInteraction::update(const InputState& input, const Ray& cursorRay, Exhi
         return;
     }
 
+    if (autoAssembling_) {
+        updateAutoAssembly(exhibits, avoidOverlap);
+        return;
+    }
+
     if (input.leftButton.pressed) {
         isBlocked_ = false;
         grabUnderCursor(cursorRay, exhibits, avoidOverlap);
@@ -373,4 +378,150 @@ std::optional<Transform> PartInteraction::previewTransform(const ExhibitSet& exh
     }
 
     return (*targets)[*selected_];
+}
+
+void PartInteraction::rememberInitialTransforms(const ExhibitSet& exhibits)
+{
+    initialTransforms_.clear();
+    initialTransforms_.reserve(exhibits.size());
+
+    for (std::size_t i = 0; i < exhibits.size(); ++i) {
+        initialTransforms_.push_back(exhibits[i].transform);
+    }
+}
+
+void PartInteraction::startAutoAssembly(ExhibitSet& exhibits, const Aabb& standBounds, bool avoidOverlap)
+{
+    if (isBusy() || isGrabbing() || standBounds.isEmpty()) {
+        return;
+    }
+
+    selected_.reset();
+    candidateSlot_.reset();
+    isBlocked_ = false;
+
+    std::optional<std::size_t> rootIndex;
+
+    for (std::size_t i = 0; i < exhibits.size(); ++i) {
+        if (exhibits.id(i) == "cylinder_block") {
+            rootIndex = i;
+            break;
+        }
+    }
+
+    if (!rootIndex.has_value()) {
+        return;
+    }
+
+    const auto members = assemblyIndices(exhibits, assembly_, exhibits.id(*rootIndex));
+
+    const Aabb rootBounds = worldBounds(exhibits[*rootIndex]);
+
+    if (rootBounds.isEmpty()) {
+        return;
+    }
+
+    float lowestY = rootBounds.min.y;
+
+    for (const std::size_t index : members) {
+        const Aabb bounds = worldBounds(exhibits[index]);
+
+        if (!bounds.isEmpty()) {
+            lowestY = glm::min(lowestY, bounds.min.y);
+        }
+    }
+
+    constexpr float kStandGapMeters = 0.01f;
+
+    const glm::vec3 offset{standBounds.center().x - rootBounds.center().x,
+                           standBounds.max.y + kStandGapMeters - lowestY,
+                           standBounds.center().z - rootBounds.center().z};
+
+    std::vector<Transform> targets;
+    targets.reserve(exhibits.size());
+
+    for (std::size_t i = 0; i < exhibits.size(); ++i) {
+        targets.push_back(exhibits[i].transform);
+    }
+
+    for (const std::size_t index : members) {
+        targets[index].position += offset;
+    }
+
+    if (avoidOverlap && !exhibits.canPlaceGroup(members, targets)) {
+        selected_ = rootIndex;
+        isBlocked_ = true;
+        return;
+    }
+
+    assemblyAnimations_.clear();
+    assemblyElapsedSeconds_ = 0.0f;
+
+    // 실린더 블록과 기존 조립체를 중앙 받침대로 먼저 이동한다.
+    for (const std::size_t index : members) {
+        assemblyAnimations_.push_back(AssemblyAnimation{index, exhibits[index].transform, targets[index]});
+    }
+
+    autoAssembling_ = true;
+}
+
+void PartInteraction::updateAutoAssembly(ExhibitSet& exhibits, bool avoidOverlap)
+{
+    const auto& slots = assembly_.slots();
+    bool hasRemaining = false;
+
+    for (std::size_t i = 0; i < slots.size(); ++i) {
+        if (assembly_.isSlotOccupied(i)) {
+            continue;
+        }
+
+        hasRemaining = true;
+
+        for (std::size_t j = 0; j < exhibits.size(); ++j) {
+            if (exhibits.id(j) != slots[i].partId) {
+                continue;
+            }
+
+            selected_ = j;
+            candidateSlot_ = i;
+
+            const bool started = startAssemblyAnimation(exhibits, avoidOverlap);
+
+            candidateSlot_.reset();
+
+            if (started) {
+                isBlocked_ = false;
+                return;
+            }
+
+            break;
+        }
+    }
+
+    autoAssembling_ = false;
+    isBlocked_ = hasRemaining;
+
+    if (!hasRemaining) {
+        selected_.reset();
+    }
+}
+
+void PartInteraction::startDisassembly(ExhibitSet& exhibits)
+{
+    if (isBusy() || isGrabbing() || initialTransforms_.size() != exhibits.size()) {
+        return;
+    }
+
+    assembly_.setSlots(assemblySlots());
+    selected_.reset();
+    candidateSlot_.reset();
+    isBlocked_ = false;
+
+    assemblyAnimations_.clear();
+    assemblyAnimations_.reserve(exhibits.size());
+    assemblyElapsedSeconds_ = 0.0f;
+
+    for (std::size_t i = 0; i < exhibits.size(); ++i) {
+        assemblyAnimations_.push_back(AssemblyAnimation{i, exhibits[i].transform, initialTransforms_[i]});
+    }
 }
