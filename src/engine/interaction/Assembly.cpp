@@ -29,6 +29,17 @@ bool Assembly::isSlotOccupied(std::size_t slotIndex) const
     return false;
 }
 
+std::vector<PartId> Assembly::unattachedParts() const
+{
+    std::vector<PartId> parts;
+    for (std::size_t i = 0; i < slots_.size(); ++i) {
+        if (!isSlotOccupied(i)) {
+            parts.push_back(slots_[i].partId);
+        }
+    }
+    return parts;
+}
+
 std::optional<std::size_t> Assembly::attachedSlot(const PartId& partId) const
 {
     const auto attachment = attachments_.find(partId);

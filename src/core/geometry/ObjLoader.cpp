@@ -4,6 +4,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
@@ -220,6 +221,48 @@ MeshData loadObj(const std::string& path)
         throw std::runtime_error(path + ": cannot open file");
     }
     return parseObj(file, path);
+}
+
+MeshData loadObjObjects(const std::string& path, const std::vector<std::string>& objectNames)
+{
+    std::ifstream file(path);
+    if (!file.is_open()) {
+        throw std::runtime_error(path + ": cannot open file");
+    }
+    return parseObjObjects(file, path, objectNames);
+}
+
+MeshData parseObjObjects(std::istream& in, const std::string& sourceName,
+                         const std::vector<std::string>& objectNames)
+{
+    ObjParser parser(sourceName);
+    std::string line;
+    int lineNumber = 0;
+    bool selected = false;
+    bool hasFaces = false;
+    while (std::getline(in, line)) {
+        ++lineNumber;
+        std::istringstream words(line);
+        std::string keyword;
+        words >> keyword;
+        if (keyword == "o") {
+            std::string name;
+            words >> name;
+            selected = std::find(objectNames.begin(), objectNames.end(), name) != objectNames.end();
+            continue;
+        }
+        if (keyword == "f") {
+            if (!selected) {
+                continue;
+            }
+            hasFaces = true;
+        }
+        parser.parseLine(line, lineNumber);
+    }
+    if (!hasFaces) {
+        throw std::runtime_error(sourceName + ": selected objects have no faces");
+    }
+    return parser.takeMesh();
 }
 
 MeshData parseObj(std::istream& in, const std::string& sourceName)

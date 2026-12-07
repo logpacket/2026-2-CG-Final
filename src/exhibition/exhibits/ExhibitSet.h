@@ -8,6 +8,7 @@
 #include "engine/scene/SceneObject.h"
 #include "engine/scene/Transform.h"
 #include "exhibition/exhibits/Exhibits.h"
+#include "exhibition/room/ExhibitionRoom.h"
 
 #include <glm/vec3.hpp>
 
@@ -22,14 +23,21 @@ struct ExhibitHit {
 };
 
 // 주의: objects_[i] 가 meshes_[i], bvhs_[i] 를 가리키므로 두 vector 에 원소를 더 넣거나 빼지 않는다.
-// obstacles 는 이 ExhibitSet 보다 오래 살아 있어야 한다.
+//       같은 이유로 복사하지 않는다. room 은 이 ExhibitSet 보다 오래 살아 있어야 한다 (전시관 물체를 빌려 쓴다).
 class ExhibitSet {
 public:
-    ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightMeters,
-               std::vector<const SceneObject*> obstacles);
+    ExhibitSet(const std::vector<ExhibitSpec>& specs, const ExhibitionRoom& room);
+
+    ExhibitSet(const ExhibitSet&) = delete;
+    ExhibitSet& operator=(const ExhibitSet&) = delete;
+    ExhibitSet(ExhibitSet&&) = delete;
+    ExhibitSet& operator=(ExhibitSet&&) = delete;
+    ~ExhibitSet() = default;
 
     std::size_t size() const { return objects_.size(); }
     const SceneObject& operator[](std::size_t index) const { return objects_[index]; }
+    const std::vector<SceneObject>& objects() const { return objects_; }
+    const std::vector<std::string>& ids() const { return partIds_; }
 
     std::optional<ExhibitHit> pick(const Ray& rayWorld) const;
     MoveOutcome moveTo(std::size_t index, const glm::vec3& target, bool avoidOverlap);
@@ -57,5 +65,6 @@ private:
     std::vector<Bvh> bvhs_;
     std::vector<SceneObject> objects_;
     std::vector<const SceneObject*> obstacles_;
+    float dragLiftTopMeters_ = 0.0f;
     std::vector<std::string> partIds_;
 };

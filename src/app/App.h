@@ -16,6 +16,7 @@
 #include "exhibition/exhibits/ExhibitSet.h"
 #include "exhibition/exhibits/PartInteraction.h"
 #include "exhibition/room/ExhibitionRoom.h"
+#include "exhibition/room/RoomLighting.h"
 #include "exhibition/ui/AssemblyPanel.h"
 #include "exhibition/ui/DebugPanel.h"
 
@@ -38,7 +39,9 @@ private:
     void moveCamera(const InputState& input);
     void handleKeys();
     void render();
+    void drawExhibits();
     void drawUi();
+    void applyAssemblyRequests();
     InputState sceneInput() const;
     glm::vec2 moveAxes() const;
     float climbAxis() const;
@@ -49,7 +52,11 @@ private:
 
     void renderAssemblyPreview();
     ui::AssemblyPanelInfo assemblyPanelInfo() const;
-    std::vector<Transform> explodedDisplayTransforms() const;
+    std::vector<Transform> displayTransforms() const;
+
+    bool exhibitsAtRest() const;
+    bool isShowingExplodedView() const;
+    bool canStartEngine() const;
 
     Window window_;
     ImGuiLayer imgui_;

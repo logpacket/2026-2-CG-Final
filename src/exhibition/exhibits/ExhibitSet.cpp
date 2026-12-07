@@ -1,6 +1,6 @@
 #include "exhibition/exhibits/ExhibitSet.h"
 
-#include "core/geometry/Primitives.h"
+#include "core/geometry/MeshFallback.h"
 #include "exhibition/exhibits/EngineAnimationMeshes.h"
 
 #include <glm/geometric.hpp>
@@ -10,14 +10,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <stdexcept>
 #include <string>
-#include <utility>
 
 namespace {
-
-constexpr float kFallbackBoxMeters = 1.0f;
 
 // 주의: 맞닿은 면도 겹침으로 보므로, 받침대에 딱 붙여 놓으면 처음부터 받침대와 겹친 상태가 된다.
 constexpr float kRestingGapMeters = 0.01f;
@@ -28,16 +23,6 @@ constexpr float kMaxStepMeters = 0.25f;
 // 주의: 한 프레임의 검사 횟수를 묶어 두므로, 멀리 끌면 남은 거리는 다음 프레임에 마저 간다.
 constexpr int kMaxStepsPerMove = 32;
 
-MeshData loadMeshOrBox(const std::string& partId, const std::string& objPath)
-{
-    try {
-        return loadEngineExhibitMesh(partId, objPath);
-    } catch (const std::runtime_error& error) {
-        std::fprintf(stderr, "[Exhibits] %s (drawing a box instead)\n", error.what());
-
-        return makeBox(glm::vec3(kFallbackBoxMeters));
-    }
-}
 Transform placementOf(const ExhibitSpec& spec, const Aabb& localBounds, float floorHeightMeters)
 {
     Transform rotated;
@@ -48,17 +33,18 @@ Transform placementOf(const ExhibitSpec& spec, const Aabb& localBounds, float fl
 }
 
 }  // namespace
-ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightMeters,
-                       std::vector<const SceneObject*> obstacles)
-    : obstacles_(std::move(obstacles))
+ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, const ExhibitionRoom& room)
+    : obstacles_(room.objects()), dragLiftTopMeters_(room.highestStandTopMeters())
 {
+    const float floorHeightMeters = room.partsStandTopMeters();
     meshes_.reserve(specs.size());
     bvhs_.reserve(specs.size());
     objects_.reserve(specs.size());
     partIds_.reserve(specs.size());
 
     for (const ExhibitSpec& spec : specs) {
-        const MeshData data = loadMeshOrBox(spec.id, spec.objPath);
+        const MeshData data =
+            loadOrFallbackBox("Exhibits", [&] { return loadEngineExhibitMesh(spec.id, spec.objPath); });
 
         const Bvh& bvh = bvhs_.emplace_back(data);
 
@@ -290,17 +276,6 @@ void ExhibitSet::liftGroupForDrag(std::size_t index, const std::vector<std::size
 {
     constexpr float kDragClearanceMeters = 0.25f;
 
-    float supportTop = 0.0f;
-
-    // 첫 번째 장애물은 전시관 전체이므로 받침대 높이 계산에서 제외한다.
-    for (std::size_t i = 1; i < obstacles_.size(); ++i) {
-        const Aabb bounds = worldBounds(*obstacles_[i]);
-
-        if (!bounds.isEmpty()) {
-            supportTop = std::max(supportTop, bounds.max.y);
-        }
-    }
-
     std::optional<float> lowestY;
 
     for (const std::size_t member : members) {
@@ -315,7 +290,7 @@ void ExhibitSet::liftGroupForDrag(std::size_t index, const std::vector<std::size
         return;
     }
 
-    const float lift = supportTop + kDragClearanceMeters - *lowestY;
+    const float lift = dragLiftTopMeters_ + kDragClearanceMeters - *lowestY;
 
     if (lift <= 0.0f) {
         return;

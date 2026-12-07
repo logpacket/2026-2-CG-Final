@@ -4,11 +4,10 @@
 
 #include "core/geometry/Bvh.h"
 #include "core/geometry/MeshData.h"
+#include "core/math/Aabb.h"
 #include "core/math/CircleCollision.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/gfx/Texture.h"
-#include "engine/render/Lighting.h"
-#include "engine/render/Renderer.h"
 #include "engine/scene/SceneObject.h"
 
 #include <glm/vec2.hpp>
@@ -49,21 +48,18 @@ public:
     ExhibitionRoom& operator=(ExhibitionRoom&&) = delete;
     ~ExhibitionRoom() = default;
 
-    void draw(Renderer& renderer) const;
-
     // 부품 받침대 윗면의 높이(바닥 기준). 부품은 이 높이 위에 놓는다.
     float partsStandTopMeters() const;
+    float engineStandTopMeters() const;
+    float highestStandTopMeters() const;
+    Aabb engineStandBounds() const;
     float ceilingMeters() const;
 
-    // 부품이 부딪히는 물체: 전시관(바닥·벽), 엔진 받침대, 부품 받침대
-    std::vector<const SceneObject*> solidObjects() const;
+    // 전시관을 이루는 물체 전부: 전시관(바닥·벽), 엔진 받침대, 부품 받침대. 그리기와 부품 충돌에 쓴다.
+    std::vector<const SceneObject*> objects() const;
 
     // 1인칭 카메라가 부딪히는 것 (위에서 본 바닥 평면): 전시관 벽 안쪽 원과, 받침대 원 12개(부품 11 + 엔진 1).
     CircleColliders cameraColliders() const { return cameraColliders_; }
-
-    // 실내 전시관 조명. 받침대마다 위에서 비추는 스포트라이트, 천장 조명(아래로 넓게 퍼지는 스포트라이트),
-    // 약하게 줄인 방향광·앰비언트로 이루어진다. 광원 높이는 전시관 모델 높이에서 정하므로 모델이 바뀌어도 따라간다.
-    Lighting lighting() const;
 
 private:
     // 모델 데이터는 바닥판 높이를 찾는 데도 쓰므로 한 번만 읽어 넘긴다.

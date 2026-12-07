@@ -1,12 +1,14 @@
 #include "exhibition/exhibits/EngineXray.h"
 
+#include "exhibition/exhibits/PartIds.h"
+
 #include <algorithm>
 #include <array>
 
 namespace {
 
-constexpr std::array<std::string_view, 4> kShellPartIds = {"cylinder_block", "cylinder_head", "head_cap",
-                                                           "oil_pan"};
+constexpr std::array<std::string_view, 4> kShellPartIds = {kCylinderBlockId, kCylinderHeadId, kHeadCapId,
+                                                           kOilPanId};
 
 }  // namespace
 

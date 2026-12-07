@@ -30,6 +30,9 @@ public:
 
     bool isAttached(const PartId& partId) const;
     bool isSlotOccupied(std::size_t slotIndex) const;
+    std::size_t attachedCount() const { return attachments_.size(); }
+    bool isComplete() const { return !slots_.empty() && attachments_.size() == slots_.size(); }
+    std::vector<PartId> unattachedParts() const;
 
     std::optional<std::size_t> attachedSlot(const PartId& partId) const;
 

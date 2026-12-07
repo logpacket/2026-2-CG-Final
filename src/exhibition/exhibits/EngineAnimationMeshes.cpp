@@ -1,10 +1,11 @@
 #include "exhibition/exhibits/EngineAnimationMeshes.h"
 
 #include "core/AssetPath.h"
+#include "core/geometry/MeshFallback.h"
 #include "core/geometry/ObjLoader.h"
-#include "core/geometry/Primitives.h"
 #include "exhibition/exhibits/EngineAnimation.h"
 #include "exhibition/exhibits/Exhibits.h"
+#include "exhibition/exhibits/PartIds.h"
 
 #include <glm/geometric.hpp>
 #include <glm/mat3x3.hpp>
@@ -12,67 +13,32 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
-#include <algorithm>
 #include <cstdint>
-#include <cstdio>
-#include <fstream>
-#include <initializer_list>
-#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
 
-constexpr float kFallbackBoxMeters = 1.0f;
-
-MeshData loadObjects(const std::string& relativePath, std::initializer_list<std::string> objectNames)
+// 주의: 오브젝트 이름은 Blender 가 붙인 것이라 모델을 다시 내보내면 바뀔 수 있다. 못 찾으면 상자로 대신 그린다.
+std::vector<std::string> pistonObjects()
 {
-    const std::string path = assetPath(relativePath);
+    return {"Piston.003", "Pistion_Pin.003"};
+}
 
-    std::ifstream file(path);
+std::vector<std::string> connectingRodObjects()
+{
+    return {"Connection_Rod.003"};
+}
 
-    if (!file.is_open()) {
-        throw std::runtime_error(path + ": cannot open file");
-    }
+std::vector<std::string> valveObjects()
+{
+    return {"valve"};
+}
 
-    std::stringstream filtered;
-
-    std::string line;
-    std::string currentObject;
-
-    bool selected = false;
-    bool hasFaces = false;
-
-    while (std::getline(file, line)) {
-        std::istringstream input(line);
-
-        std::string keyword;
-
-        input >> keyword;
-
-        if (keyword == "o") {
-            input >> currentObject;
-
-            selected = std::find(objectNames.begin(), objectNames.end(), currentObject) != objectNames.end();
-        }
-
-        if (keyword == "v" || keyword == "vt" || keyword == "vn") {
-            filtered << line << '\n';
-
-        } else if (keyword == "f" && selected) {
-            filtered << line << '\n';
-            hasFaces = true;
-
-        } else {
-            filtered << '\n';
-        }
-    }
-
-    if (!hasFaces) {
-        throw std::runtime_error(path + ": animation object not found");
-    }
-
-    return parseObj(filtered, path);
+std::vector<std::string> valveSpringObjects()
+{
+    return {"valveSpring"};
 }
 
 // 복제된 메시의 정점과 삼각형 인덱스를 하나의 메시로 합친다.
@@ -103,9 +69,9 @@ void appendTransformedMesh(MeshData& destination, const MeshData& source, const 
 
 MeshData loadPistonAssembly(const std::string& objPath, const InlineFourEngineMotion& motion)
 {
-    const MeshData piston = loadObjects(objPath, {"Piston.003", "Pistion_Pin.003"});
+    const MeshData piston = loadObjObjects(assetPath(objPath), pistonObjects());
 
-    const MeshData connectingRod = loadObjects(objPath, {"Connection_Rod.003"});
+    const MeshData connectingRod = loadObjObjects(assetPath(objPath), connectingRodObjects());
 
     MeshData result;
 
@@ -120,9 +86,9 @@ MeshData loadPistonAssembly(const std::string& objPath, const InlineFourEngineMo
 
 MeshData loadValveAssembly(const std::string& objPath, const InlineFourEngineMotion& motion)
 {
-    const MeshData valve = loadObjects(objPath, {"valve"});
+    const MeshData valve = loadObjObjects(assetPath(objPath), valveObjects());
 
-    const MeshData spring = loadObjects(objPath, {"valveSpring"});
+    const MeshData spring = loadObjObjects(assetPath(objPath), valveSpringObjects());
 
     MeshData result;
 
@@ -172,29 +138,15 @@ std::string objPathOf(const std::string& partId)
     throw std::runtime_error("exhibit '" + partId + "' is not listed");
 }
 
-MeshData fallbackBox(const std::runtime_error& error)
+MeshData loadPartObjectsOrBox(const std::string& partId, const std::vector<std::string>& objectNames)
 {
-    std::fprintf(stderr, "[EngineAnimation] %s (drawing a box instead)\n", error.what());
-    return makeBox(glm::vec3(kFallbackBoxMeters));
-}
-
-// 주의: 오브젝트 이름은 Blender 가 붙인 것이라 모델을 다시 내보내면 바뀔 수 있다. 못 찾으면 상자로 대신 그린다.
-MeshData loadPartObjectsOrBox(const std::string& partId, std::initializer_list<std::string> objectNames)
-{
-    try {
-        return loadObjects(objPathOf(partId), objectNames);
-    } catch (const std::runtime_error& error) {
-        return fallbackBox(error);
-    }
+    return loadOrFallbackBox("EngineAnimation",
+                             [&] { return loadObjObjects(assetPath(objPathOf(partId)), objectNames); });
 }
 
 MeshData loadPartOrBox(const std::string& partId)
 {
-    try {
-        return loadObj(assetPath(objPathOf(partId)));
-    } catch (const std::runtime_error& error) {
-        return fallbackBox(error);
-    }
+    return loadOrFallbackBox("EngineAnimation", [&] { return loadObj(assetPath(objPathOf(partId))); });
 }
 
 }  // namespace
@@ -203,19 +155,19 @@ MeshData loadEngineExhibitMesh(const std::string& partId, const std::string& obj
 {
     const InlineFourEngineMotion motion = calculateInlineFourEngineMotion(0.0f);
 
-    if (partId == "piston_assembly") {
+    if (partId == kPistonAssemblyId) {
         return loadPistonAssembly(objPath, motion);
     }
 
-    if (partId == "valve") {
+    if (partId == kValveId) {
         return loadValveAssembly(objPath, motion);
     }
 
-    if (partId == "camshaft") {
+    if (partId == kCamshaftId) {
         return loadCamshaftAssembly(objPath, motion);
     }
 
-    if (partId == "spark_plug") {
+    if (partId == kSparkPlugId) {
         return loadSparkPlugAssembly(objPath, motion);
     }
 
@@ -223,8 +175,34 @@ MeshData loadEngineExhibitMesh(const std::string& partId, const std::string& obj
 }
 
 EngineAnimationMeshes::EngineAnimationMeshes()
-    : piston(loadPartObjectsOrBox("piston_assembly", {"Piston.003", "Pistion_Pin.003"})),
-      connectingRod(loadPartObjectsOrBox("piston_assembly", {"Connection_Rod.003"})),
-      valve(loadPartObjectsOrBox("valve", {"valve"})),
-      valveSpring(loadPartObjectsOrBox("valve", {"valveSpring"})), camshaft(loadPartOrBox("camshaft"))
+    : piston(loadPartObjectsOrBox(kPistonAssemblyId, pistonObjects())),
+      connectingRod(loadPartObjectsOrBox(kPistonAssemblyId, connectingRodObjects())),
+      valve(loadPartObjectsOrBox(kValveId, valveObjects())),
+      valveSpring(loadPartObjectsOrBox(kValveId, valveSpringObjects())), camshaft(loadPartOrBox(kCamshaftId))
 {}
+
+std::vector<MeshPiece> EngineAnimationMeshes::piecesOf(const std::string& partId, const Mesh& exhibitMesh,
+                                                       const InlineFourEngineMotion& motion) const
+{
+    std::vector<MeshPiece> pieces;
+    if (partId == kCrankshaftId) {
+        pieces.push_back({&exhibitMesh, motion.crankshaft});
+    } else if (partId == kPistonAssemblyId) {
+        for (const CylinderMotion& cylinder : motion.cylinders) {
+            pieces.push_back({&piston, cylinder.piston});
+            pieces.push_back({&connectingRod, cylinder.connectingRod});
+        }
+    } else if (partId == kCamshaftId) {
+        for (const glm::mat4& transform : motion.camshafts) {
+            pieces.push_back({&camshaft, transform});
+        }
+    } else if (partId == kValveId) {
+        for (const ValveMotion& placement : motion.valves) {
+            pieces.push_back({&valve, placement.valve});
+            pieces.push_back({&valveSpring, placement.spring});
+        }
+    } else {
+        pieces.push_back({&exhibitMesh, glm::mat4(1.0f)});
+    }
+    return pieces;
+}
