@@ -21,6 +21,7 @@
 //         실제로 그리는 것은 endFrame 이 한다 (그림자 패스 → 본 패스).
 // 주의: draw 에 넘긴 Mesh 와 Material 의 텍스처는 endFrame 까지 살아 있어야 한다.
 //       반투명(drawTransparent) 물체는 그림자를 드리우지 않는다.
+//       drawXray 물체는 맨 마지막에 그리고, 서로 겹쳐도 카메라에 가장 가까운 면 한 겹만 비친다.
 class Renderer {
 public:
     Renderer();
@@ -29,6 +30,7 @@ public:
                     const glm::vec3& clearColor);
     void draw(const Mesh& mesh, const Material& material, const glm::mat4& model);
     void drawTransparent(const Mesh& mesh, const Material& material, const glm::mat4& model, float opacity);
+    void drawXray(const Mesh& mesh, const Material& material, const glm::mat4& model, float amount);
     void endFrame();
 
 private:
@@ -37,6 +39,10 @@ private:
         Material material;
         glm::mat4 model{1.0f};
         float opacity = 1.0f;
+        float xray = 0.0f;
+
+        bool isOpaque() const { return opacity >= 1.0f && xray <= 0.0f; }
+        bool isXray() const { return xray > 0.0f; }
     };
 
     // uLocalLights[i] 의 각 멤버 uniform 이름. 매 프레임 문자열을 만들지 않도록 미리 만들어 둔다.
@@ -62,6 +68,7 @@ private:
     void renderScene(const std::vector<int>& shadowIndices);
     void setLocalLights(const std::vector<LocalLight>& lights, const std::vector<int>& shadowIndices);
     void drawMesh(const DrawCall& call);
+    void renderXray();
 
     Shader shader_;
     Shader shadowShader_;

@@ -26,6 +26,7 @@ constexpr int kShadowMapSize = 1024;  // 텍셀 하나가 받침대 위에서 �
 // 그림자 맵에 깊이를 그릴 때 기울기에 비례해 조금 뒤로 민다. 표면이 자기 그림자에 가려 줄무늬가 생기는 것(섀도 애크니)을 막는다.
 constexpr float kShadowSlopeOffset = 2.0f;
 constexpr float kShadowConstantOffset = 4.0f;
+constexpr float kXrayShadowCutoff = 0.5f;
 
 glm::vec3 srgbToLinear(const glm::vec3& color)
 {
@@ -43,6 +44,15 @@ void setOpaqueState()
     glFrontFace(GL_CCW);
     glDisable(GL_BLEND);
     glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+}
+
+void setBlendState()
+{
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
 }
 
 }  // namespace
@@ -91,6 +101,12 @@ void Renderer::drawTransparent(const Mesh& mesh, const Material& material, const
     drawCalls_.push_back({&mesh, material, model, opacity});
 }
 
+void Renderer::drawXray(const Mesh& mesh, const Material& material, const glm::mat4& model, float amount)
+{
+    assert(inFrame_);
+    drawCalls_.push_back({&mesh, material, model, 1.0f, std::clamp(amount, 0.0f, 1.0f)});
+}
+
 void Renderer::endFrame()
 {
     assert(inFrame_);
@@ -119,7 +135,7 @@ std::vector<int> Renderer::renderShadowMaps()
         glClear(GL_DEPTH_BUFFER_BIT);
         shadowShader_.setMat4("uLightViewProjection", spotShadowViewProjection(light));
         for (const DrawCall& call : drawCalls_) {
-            if (call.opacity < 1.0f) {
+            if (call.opacity < 1.0f || call.xray >= kXrayShadowCutoff) {
                 continue;  // 반투명은 그림자를 드리우지 않는다
             }
             // 원뿔 밖 물체는 이 광원의 빛을 가리지 못하므로 건너뛴다
@@ -160,17 +176,45 @@ void Renderer::renderScene(const std::vector<int>& shadowIndices)
     setLocalLights(lighting_.localLights, shadowIndices);
 
     for (const DrawCall& call : drawCalls_) {
-        const bool transparent = call.opacity < 1.0f;
-        if (transparent) {
-            glEnable(GL_BLEND);
-            glBlendEquation(GL_FUNC_ADD);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            glDepthMask(GL_FALSE);
+        if (call.isOpaque()) {
+            drawMesh(call);
         }
-        drawMesh(call);
-        if (transparent) {
-            glDepthMask(GL_TRUE);
-            glDisable(GL_BLEND);
+    }
+
+    setBlendState();
+    for (const DrawCall& call : drawCalls_) {
+        if (call.opacity < 1.0f) {
+            drawMesh(call);
+        }
+    }
+
+    renderXray();
+    setOpaqueState();
+}
+
+void Renderer::renderXray()
+{
+    const auto xray = [](const DrawCall& call) { return call.isXray(); };
+    if (std::none_of(drawCalls_.begin(), drawCalls_.end(), xray)) {
+        return;
+    }
+
+    // 주의: 깊이를 먼저 채워야 외피 안쪽 면(실린더 벽 등)이 겹쳐 비치지 않는다.
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    for (const DrawCall& call : drawCalls_) {
+        if (call.isXray()) {
+            drawMesh(call);
+        }
+    }
+
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDepthFunc(GL_LEQUAL);
+    setBlendState();
+    for (const DrawCall& call : drawCalls_) {
+        if (call.isXray()) {
+            drawMesh(call);
         }
     }
 }
@@ -184,6 +228,7 @@ void Renderer::drawMesh(const DrawCall& call)
     shader_.setFloat("uMetallic", material.metallic);
     shader_.setFloat("uRoughness", material.roughness);
     shader_.setFloat("uOpacity", call.opacity);
+    shader_.setFloat("uXray", call.xray);
 
     const bool hasBaseColorMap = material.baseColorMap != nullptr;
     shader_.setInt("uHasBaseColorMap", hasBaseColorMap ? 1 : 0);
