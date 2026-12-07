@@ -1,6 +1,10 @@
 #pragma once
 
+#include "exhibition/exhibits/EngineCylinderLayout.h"
+
 #include <glm/mat4x4.hpp>
+
+#include <array>
 
 struct EngineMotion {
     glm::mat4 crankshaft{1.0f};
@@ -11,7 +15,31 @@ struct EngineMotion {
     glm::mat4 valveSpring{1.0f};
 };
 
+struct CylinderMotion {
+    glm::mat4 piston{1.0f};
+    glm::mat4 connectingRod{1.0f};
+};
+
+struct ValveMotion {
+    glm::mat4 valve{1.0f};
+    glm::mat4 spring{1.0f};
+};
+
+struct InlineFourEngineMotion {
+    glm::mat4 crankshaft{1.0f};
+
+    std::array<CylinderMotion, engine_layout::kCylinderCount> cylinders{};
+
+    std::array<ValveMotion, engine_layout::kValveCount> valves{};
+
+    std::array<glm::mat4, engine_layout::kCamshaftCount> camshafts{};
+
+    std::array<glm::mat4, engine_layout::kCylinderCount> sparkPlugs{};
+};
+
 EngineMotion calculateEngineMotion(float crankAngle);
+
+InlineFourEngineMotion calculateInlineFourEngineMotion(float crankAngle);
 
 class EngineAnimation {
 public:
@@ -25,6 +53,7 @@ public:
     float rpm() const { return rpm_; }
 
     EngineMotion motion() const;
+    InlineFourEngineMotion inlineFourMotion() const;
 
 private:
     bool running_ = false;
