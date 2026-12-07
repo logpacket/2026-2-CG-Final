@@ -20,6 +20,13 @@ public:
 
     std::optional<std::size_t> selected() const { return selected_; }
     bool isBlocked() const { return isBlocked_; }
+    bool isGrabbing() const { return dragger_.isGrabbing(); }
+    bool isBusy() const { return autoAssembling_ || !assemblyAnimations_.empty(); }
+    const Assembly& assembly() const { return assembly_; }
+
+    void rememberInitialTransforms(const ExhibitSet& exhibits);
+    void startAutoAssembly(ExhibitSet& exhibits, const Aabb& standBounds, bool avoidOverlap);
+    void startDisassembly(ExhibitSet& exhibits);
 
     std::optional<Transform> previewTransform(const ExhibitSet& exhibits) const;
 
@@ -38,6 +45,7 @@ private:
 
     [[nodiscard]] bool startAssemblyAnimation(ExhibitSet& exhibits, bool avoidOverlap);
     void updateAssemblyAnimation(ExhibitSet& exhibits, float deltaSeconds);
+    void updateAutoAssembly(ExhibitSet& exhibits, bool avoidOverlap);
 
     PartDragger dragger_;
     std::optional<std::size_t> selected_;
@@ -48,4 +56,6 @@ private:
 
     std::vector<AssemblyAnimation> assemblyAnimations_;
     float assemblyElapsedSeconds_ = 0.0f;
+    std::vector<Transform> initialTransforms_;
+    bool autoAssembling_ = false;
 };
