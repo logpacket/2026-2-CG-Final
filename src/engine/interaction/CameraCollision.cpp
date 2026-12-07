@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <optional>
 
 namespace {
@@ -154,9 +155,12 @@ private:
     std::vector<Aabb> bounds_;
 };
 
-SettledBody settled(glm::vec3 eye, const CameraBody& body, NearbySurfaces& surfaces)
+SettledBody settled(glm::vec3 eye, const CameraBody& body, NearbySurfaces& surfaces,
+                    const CircleColliders& circles)
 {
     for (int i = 0;; ++i) {
+        const glm::vec2 outsideCircles = pushOut(glm::vec2(eye.x, eye.z), body.radiusMeters, circles);
+        eye = glm::vec3(outsideCircles.x, eye.y, outsideCircles.y);
         const std::optional<BodyContact> contact = surfaces.deepestContact(cameraBodyAt(eye, body));
         if (!contact.has_value()) {
             return {eye, 0.0f};
@@ -177,12 +181,13 @@ Capsule cameraBodyAt(const glm::vec3& eye, const CameraBody& body)
 }
 
 glm::vec3 moveCameraBody(const glm::vec3& from, const glm::vec3& to, const CameraBody& body,
-                         const std::vector<const SceneObject*>& obstacles)
+                         const std::vector<const SceneObject*>& obstacles, const CircleColliders& circles)
 {
     const glm::vec3 offset(to.x - from.x, 0.0f, to.z - from.z);
     const float distance = glm::length(offset);
     NearbySurfaces surfaces(obstacles);
-    if (distance <= 0.0f || surfaces.empty()) {
+    if (distance <= 0.0f || (surfaces.empty() && circles.obstacles.empty() &&
+                             circles.boundary.radius == std::numeric_limits<float>::max())) {
         return from + offset;
     }
 
@@ -201,7 +206,7 @@ glm::vec3 moveCameraBody(const glm::vec3& from, const glm::vec3& to, const Camer
     const std::optional<BodyContact> startContact = surfaces.deepestContact(cameraBodyAt(from, body));
     SettledBody current{from, startContact.has_value() ? startContact->pushMeters : 0.0f};
     for (int i = 0; i < stepCount; ++i) {
-        const SettledBody next = settled(current.eye + step, body, surfaces);
+        const SettledBody next = settled(current.eye + step, body, surfaces, circles);
         if (next.penetrationMeters > current.penetrationMeters + kSkinMeters) {
             break;
         }

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/math/Capsule.h"
+#include "core/math/CircleCollision.h"
 #include "engine/scene/SceneObject.h"
 
 #include <glm/vec3.hpp>
@@ -18,4 +19,5 @@ Capsule cameraBodyAt(const glm::vec3& eye, const CameraBody& body);
 // 주의: 바닥·천장처럼 거의 수평인 면과 뒷면(물체 안쪽에서 본 면)은 막지 않는다. 그래서 바닥 위를 걷고,
 //       물체 안에 갇히면 걸어 나올 수 있다.
 glm::vec3 moveCameraBody(const glm::vec3& from, const glm::vec3& to, const CameraBody& body,
-                         const std::vector<const SceneObject*>& obstacles);
+                         const std::vector<const SceneObject*>& obstacles,
+                         const CircleColliders& circles = {});

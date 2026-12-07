@@ -1,8 +1,8 @@
 #include "app/App.h"
 
-#include "core/math/CircleCollision.h"
 #include "engine/gfx/GlCheck.h"
 #include "engine/gfx/Material.h"
+#include "engine/interaction/Assembly.h"
 #include "engine/scene/Camera.h"
 
 #include <GLFW/glfw3.h>
@@ -13,7 +13,9 @@
 #include <glm/matrix.hpp>
 #include <glm/vec3.hpp>
 
+#include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,6 +57,7 @@ App::App()
       lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
+    cameraController_.setColliders(room_.cameraColliders());
     partInteraction_.rememberInitialTransforms(exhibits_);
 }
 
@@ -104,12 +107,21 @@ void App::moveCamera(const InputState& input)
 {
     std::vector<SceneObject> exhibitsAsShown;
     std::vector<const SceneObject*> obstacles;
-    cameraController_.setColliders(settings_.cameraCollisionEnabled ? room_.cameraColliders()
-                                                                    : CircleColliders{});
+    cameraController_.setCollisionEnabled(settings_.cameraCollisionEnabled);
     if (settings_.cameraCollisionEnabled) {
         const std::vector<Transform> transforms = explodedDisplayTransforms();
+        const std::optional<std::size_t> held =
+            partInteraction_.isGrabbing() ? partInteraction_.selected() : std::nullopt;
+        const auto isHeld = [&](std::size_t i) {
+            const Assembly& assembly = partInteraction_.assembly();
+            return held.has_value() &&
+                   assembly.rootOf(exhibits_.id(i)) == assembly.rootOf(exhibits_.id(*held));
+        };
         exhibitsAsShown.reserve(exhibits_.size());
         for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+            if (isHeld(i)) {
+                continue;
+            }
             exhibitsAsShown.push_back(exhibits_[i]);
             exhibitsAsShown.back().transform = transforms[i];
         }

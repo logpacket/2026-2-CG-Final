@@ -115,3 +115,32 @@ TEST_CASE(collisionFollowsObstacleTransform)
     CHECK_NEAR(moveCameraBody(eyeAt(-6.0f, 0.0f), eyeAt(3.0f, 0.0f), kBody, {&part}).x,
                3.0 - 2.0 - kBody.radiusMeters, kEpsilon);
 }
+
+TEST_CASE(circleCollidersAndMeshesBlockTogether)
+{
+    CircleColliders circles;
+    circles.obstacles = {{glm::vec2(0.0f, -3.0f), 1.0f}};
+    CHECK(moveCameraBody(eyeAt(0.0f, 0.0f), eyeAt(0.0f, -6.0f), kBody, {}, circles).z > -3.0f + 1.0f);
+
+    const Bvh wallShape(makeBox(glm::vec3(0.2f, 20.0f, 20.0f)));
+    const SceneObject wall = placedAt(wallShape, glm::vec3(3.0f, 5.0f, 0.0f));
+    const glm::vec3 result = moveCameraBody(eyeAt(0.0f, 0.0f), eyeAt(6.0f, -6.0f), kBody, {&wall}, circles);
+    CHECK(result.x < 2.9f - kBody.radiusMeters + 0.01f);
+    CHECK(glm::length(glm::vec2(result.x, result.z) - glm::vec2(0.0f, -3.0f)) >
+          1.0f + kBody.radiusMeters - 0.01f);
+}
+
+TEST_CASE(bodyWedgedBetweenCircleAndMeshDoesNotPassEither)
+{
+    CircleColliders circles;
+    circles.obstacles = {{glm::vec2(0.0f, -3.0f), 2.0f}};
+    const Bvh wallShape(makeBox(glm::vec3(0.2f, 20.0f, 20.0f)));
+    const SceneObject wall = placedAt(wallShape, glm::vec3(2.6f, 5.0f, 0.0f));
+    glm::vec3 eye = eyeAt(1.8f, 0.0f);
+    for (int frame = 0; frame < 30; ++frame) {
+        eye = moveCameraBody(eye, eye + glm::vec3(0.0f, 0.0f, -0.6f), kBody, {&wall}, circles);
+        CHECK(eye.x < 2.5f);
+        CHECK(glm::length(glm::vec2(eye.x, eye.z) - glm::vec2(0.0f, -3.0f)) >
+              2.0f + kBody.radiusMeters - 0.05f);
+    }
+}

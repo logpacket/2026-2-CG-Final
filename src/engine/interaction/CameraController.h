@@ -22,6 +22,7 @@ public:
 
     // 걸을 때 부딪히는 벽·장애물 (바닥 평면). 정하지 않으면 아무 데나 지나간다.
     void setColliders(CircleColliders colliders) { colliders_ = std::move(colliders); }
+    void setCollisionEnabled(bool enabled) { collisionEnabled_ = enabled; }
 
     Camera camera() const { return firstPerson_.camera(); }
     const FirstPersonCamera& firstPerson() const { return firstPerson_; }
@@ -31,5 +32,6 @@ private:
     FirstPersonCamera firstPerson_;
     CircleColliders colliders_;
     CameraBody body_;
+    bool collisionEnabled_ = true;
     bool isTurning_ = false;
 };
