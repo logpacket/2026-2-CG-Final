@@ -1,6 +1,7 @@
 #include "exhibition/exhibits/PartInteraction.h"
 
 #include "exhibition/exhibits/AssemblySlots.h"
+#include "exhibition/exhibits/PartIds.h"
 #include "exhibition/room/ExhibitionRoom.h"
 
 #include <glm/common.hpp>
@@ -411,7 +412,7 @@ void PartInteraction::startAutoAssembly(ExhibitSet& exhibits, const Aabb& standB
     std::optional<std::size_t> rootIndex;
 
     for (std::size_t i = 0; i < exhibits.size(); ++i) {
-        if (exhibits.id(i) == "cylinder_block") {
+        if (exhibits.id(i) == kCylinderBlockId) {
             rootIndex = i;
             break;
         }

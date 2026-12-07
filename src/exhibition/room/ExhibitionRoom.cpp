@@ -2,8 +2,8 @@
 
 #include "core/AssetPath.h"
 #include "core/geometry/MeshData.h"
+#include "core/geometry/MeshFallback.h"
 #include "core/geometry/ObjLoader.h"
-#include "core/geometry/Primitives.h"
 #include "core/math/Aabb.h"
 #include "engine/gfx/Material.h"
 #include "engine/scene/Transform.h"
@@ -23,7 +23,6 @@
 namespace {
 
 constexpr float kTwoPi = 6.28318530718f;
-constexpr float kFallbackBoxMeters = 1.0f;
 constexpr float kUpFacingMinNormalY = 0.99f;  // 이보다 노멀이 위를 향하면 수평으로 위를 향한 면으로 본다
 constexpr float kWallMaxNormalY = 0.1f;       // 노멀의 y 가 이보다 작으면 세로로 선 면(벽)으로 본다
 
@@ -52,12 +51,7 @@ std::optional<Texture> loadTextureOrNone(const std::string& path)
 
 MeshData loadMeshOrBox(const std::string& objPath)
 {
-    try {
-        return loadObj(assetPath(objPath));
-    } catch (const std::runtime_error& error) {
-        std::fprintf(stderr, "[ExhibitionRoom] %s (drawing a box instead)\n", error.what());
-        return makeBox(glm::vec3(kFallbackBoxMeters));
-    }
+    return loadOrFallbackBox("ExhibitionRoom", [&] { return loadObj(assetPath(objPath)); });
 }
 
 // 전시관 벽 안쪽 반지름: 가운데(모델 x·z 중심)를 향한 세로 면 중 가장 먼 꼭짓점까지의 거리.

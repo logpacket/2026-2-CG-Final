@@ -1,6 +1,6 @@
 #include "exhibition/exhibits/ExhibitSet.h"
 
-#include "core/geometry/Primitives.h"
+#include "core/geometry/MeshFallback.h"
 #include "exhibition/exhibits/EngineAnimationMeshes.h"
 
 #include <glm/geometric.hpp>
@@ -10,14 +10,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
 namespace {
-
-constexpr float kFallbackBoxMeters = 1.0f;
 
 // 주의: 맞닿은 면도 겹침으로 보므로, 받침대에 딱 붙여 놓으면 처음부터 받침대와 겹친 상태가 된다.
 constexpr float kRestingGapMeters = 0.01f;
@@ -28,16 +24,6 @@ constexpr float kMaxStepMeters = 0.25f;
 // 주의: 한 프레임의 검사 횟수를 묶어 두므로, 멀리 끌면 남은 거리는 다음 프레임에 마저 간다.
 constexpr int kMaxStepsPerMove = 32;
 
-MeshData loadMeshOrBox(const std::string& partId, const std::string& objPath)
-{
-    try {
-        return loadEngineExhibitMesh(partId, objPath);
-    } catch (const std::runtime_error& error) {
-        std::fprintf(stderr, "[Exhibits] %s (drawing a box instead)\n", error.what());
-
-        return makeBox(glm::vec3(kFallbackBoxMeters));
-    }
-}
 Transform placementOf(const ExhibitSpec& spec, const Aabb& localBounds, float floorHeightMeters)
 {
     Transform rotated;
@@ -58,7 +44,8 @@ ExhibitSet::ExhibitSet(const std::vector<ExhibitSpec>& specs, float floorHeightM
     partIds_.reserve(specs.size());
 
     for (const ExhibitSpec& spec : specs) {
-        const MeshData data = loadMeshOrBox(spec.id, spec.objPath);
+        const MeshData data =
+            loadOrFallbackBox("Exhibits", [&] { return loadEngineExhibitMesh(spec.id, spec.objPath); });
 
         const Bvh& bvh = bvhs_.emplace_back(data);
 

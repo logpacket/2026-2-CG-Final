@@ -141,3 +141,24 @@ TEST_CASE(assetModelsLoadAsValidMeshes)
     }
     CHECK(modelCount > 0);
 }
+
+TEST_CASE(parseObjObjectsKeepsOnlyChosenObjectFaces)
+{
+    std::istringstream in("o first\n" + kTrianglePositions +
+                          "f 1 2 3\no second\nv 0 0 1\nf 1 2 4\nf 2 3 4\n");
+    const MeshData mesh = parseObjObjects(in, "test.obj", {"second"});
+    CHECK(mesh.indices.size() == 6);
+    CHECK_NEAR(mesh.vertices[mesh.indices[2]].position.z, 1.0, kEpsilon);
+}
+
+TEST_CASE(parseObjObjectsThrowsWhenNoChosenObjectHasFaces)
+{
+    std::istringstream in("o first\n" + kTrianglePositions + "f 1 2 3\n");
+    bool threw = false;
+    try {
+        parseObjObjects(in, "test.obj", {"missing"});
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    CHECK(threw);
+}

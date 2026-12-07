@@ -30,6 +30,10 @@ public:
 
     bool isAttached(const PartId& partId) const;
     bool isSlotOccupied(std::size_t slotIndex) const;
+    std::size_t attachedCount() const { return attachments_.size(); }
+    bool isComplete() const { return !slots_.empty() && attachments_.size() == slots_.size(); }
+    // 아직 슬롯에 붙지 않은 부품. 슬롯 순서대로다.
+    std::vector<PartId> unattachedParts() const;
 
     std::optional<std::size_t> attachedSlot(const PartId& partId) const;
 

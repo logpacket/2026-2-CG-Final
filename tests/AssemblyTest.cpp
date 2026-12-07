@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <map>
+#include <vector>
 
 namespace {
 
@@ -151,4 +152,28 @@ TEST_CASE(assemblyResetsAttachmentsWhenSlotsChange)
 
     CHECK(assembly.slots().empty());
     CHECK(!assembly.isAttached("crankshaft"));
+}
+
+TEST_CASE(assemblyReportsProgressAndUnattachedPartsInSlotOrder)
+{
+    Assembly assembly;
+    CHECK(!assembly.isComplete());
+    assembly.setSlots({
+        makeSlot("crankshaft", "cylinder_block", glm::vec3(0.0f)),
+        makeSlot("oil_pan", "cylinder_block", glm::vec3(0.0f)),
+    });
+
+    CHECK(assembly.attachedCount() == 0);
+    const std::vector<PartId> bothParts{"crankshaft", "oil_pan"};
+    CHECK(assembly.unattachedParts() == bothParts);
+
+    CHECK(assembly.attach("oil_pan", 1));
+    CHECK(assembly.attachedCount() == 1);
+    CHECK(!assembly.isComplete());
+    const std::vector<PartId> crankshaftOnly{"crankshaft"};
+    CHECK(assembly.unattachedParts() == crankshaftOnly);
+
+    CHECK(assembly.attach("crankshaft", 0));
+    CHECK(assembly.isComplete());
+    CHECK(assembly.unattachedParts().empty());
 }

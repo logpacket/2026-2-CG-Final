@@ -1,6 +1,7 @@
 #include "exhibition/exhibits/Exhibits.h"
 
 #include "exhibition/exhibits/MaterialPresets.h"
+#include "exhibition/exhibits/PartIds.h"
 #include "exhibition/room/ExhibitionRoom.h"
 
 #include <cstddef>
@@ -13,26 +14,37 @@ std::vector<ExhibitSpec> exhibitSpecs()
         const char* objPath = nullptr;
         Material material;
         const char* id = nullptr;
+        const char* displayName = nullptr;
     };
     const Part parts[] = {
-        {"models/cylinder_block.obj", kDarkCeramicMetal, "cylinder_block"},
-        {"models/cylinderHead.obj", kDarkCeramicMetal, "cylinder_head"},
-        {"models/headCap.obj", kDarkCeramicMetal, "head_cap"},
-        {"models/camShaft.obj", kDarkGrayMetal, "camshaft"},
-        {"models/valve.obj", kDarkGrayMetal, "valve"},
-        {"models/spark_plug.obj", kDarkGrayMetal, "spark_plug"},
-        {"models/IntakeManifold.obj", kPolishedSteel, "intake_manifold"},
-        {"models/ExhaustManifold.obj", kPolishedSteel, "exhaust_manifold"},
-        {"models/oilPan.obj", kBlackMetal, "oil_pan"},
-        {"models/crankshaft.obj", kDarkGrayMetal, "crankshaft"},
-        {"models/piston_assembly.obj", kGrayMetal, "piston_assembly"},
+        {"models/cylinder_block.obj", kDarkCeramicMetal, kCylinderBlockId, "Cylinder Block"},
+        {"models/cylinderHead.obj", kDarkCeramicMetal, kCylinderHeadId, "Cylinder Head"},
+        {"models/headCap.obj", kDarkCeramicMetal, kHeadCapId, "Cylinder Head Cap"},
+        {"models/camShaft.obj", kDarkGrayMetal, kCamshaftId, "Camshaft (x2)"},
+        {"models/valve.obj", kDarkGrayMetal, kValveId, "Valve + Valve Spring (x16)"},
+        {"models/spark_plug.obj", kDarkGrayMetal, kSparkPlugId, "Spark Plug (x4)"},
+        {"models/IntakeManifold.obj", kPolishedSteel, kIntakeManifoldId, "Intake Manifold"},
+        {"models/ExhaustManifold.obj", kPolishedSteel, kExhaustManifoldId, "Exhaust Manifold"},
+        {"models/oilPan.obj", kBlackMetal, kOilPanId, "Oil Pan"},
+        {"models/crankshaft.obj", kDarkGrayMetal, kCrankshaftId, "Crankshaft + Flywheel + Timing Gear"},
+        {"models/piston_assembly.obj", kGrayMetal, kPistonAssemblyId, "Piston + Connecting Rod (x4)"},
     };
     static_assert(std::size(parts) <= kPartsStandCount, "every part needs its own parts stand");
     std::vector<ExhibitSpec> specs;
     specs.reserve(std::size(parts));
     for (std::size_t i = 0; i < std::size(parts); ++i) {
         specs.push_back({parts[i].objPath, parts[i].material, partsStandPositionXZ(i),
-                         partsStandYawRadians(i), parts[i].id});
+                         partsStandYawRadians(i), parts[i].id, parts[i].displayName});
     }
     return specs;
+}
+
+std::string exhibitDisplayName(const std::string& partId)
+{
+    for (const ExhibitSpec& spec : exhibitSpecs()) {
+        if (spec.id == partId) {
+            return spec.displayName;
+        }
+    }
+    return partId;
 }
