@@ -2,15 +2,19 @@
 
 #include "core/AssetPath.h"
 #include "core/geometry/ObjLoader.h"
+#include "core/geometry/Primitives.h"
 #include "exhibition/exhibits/EngineAnimation.h"
+#include "exhibition/exhibits/Exhibits.h"
 
 #include <glm/geometric.hpp>
 #include <glm/mat3x3.hpp>
 #include <glm/matrix.hpp>
+#include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <initializer_list>
 #include <sstream>
@@ -18,6 +22,8 @@
 #include <string>
 
 namespace {
+
+constexpr float kFallbackBoxMeters = 1.0f;
 
 MeshData loadObjects(const std::string& relativePath, std::initializer_list<std::string> objectNames)
 {
@@ -155,6 +161,42 @@ MeshData loadSparkPlugAssembly(const std::string& objPath, const InlineFourEngin
     return result;
 }
 
+// 부품의 OBJ 경로는 Exhibits.cpp 한 곳에만 적는다.
+std::string objPathOf(const std::string& partId)
+{
+    for (const ExhibitSpec& spec : exhibitSpecs()) {
+        if (spec.id == partId) {
+            return spec.objPath;
+        }
+    }
+    throw std::runtime_error("exhibit '" + partId + "' is not listed");
+}
+
+MeshData fallbackBox(const std::runtime_error& error)
+{
+    std::fprintf(stderr, "[EngineAnimation] %s (drawing a box instead)\n", error.what());
+    return makeBox(glm::vec3(kFallbackBoxMeters));
+}
+
+// 주의: 오브젝트 이름은 Blender 가 붙인 것이라 모델을 다시 내보내면 바뀔 수 있다. 못 찾으면 상자로 대신 그린다.
+MeshData loadPartObjectsOrBox(const std::string& partId, std::initializer_list<std::string> objectNames)
+{
+    try {
+        return loadObjects(objPathOf(partId), objectNames);
+    } catch (const std::runtime_error& error) {
+        return fallbackBox(error);
+    }
+}
+
+MeshData loadPartOrBox(const std::string& partId)
+{
+    try {
+        return loadObj(assetPath(objPathOf(partId)));
+    } catch (const std::runtime_error& error) {
+        return fallbackBox(error);
+    }
+}
+
 }  // namespace
 
 MeshData loadEngineExhibitMesh(const std::string& partId, const std::string& objPath)
@@ -181,8 +223,8 @@ MeshData loadEngineExhibitMesh(const std::string& partId, const std::string& obj
 }
 
 EngineAnimationMeshes::EngineAnimationMeshes()
-    : piston(loadObjects("models/piston_assembly.obj", {"Piston.003", "Pistion_Pin.003"})),
-      connectingRod(loadObjects("models/piston_assembly.obj", {"Connection_Rod.003"})),
-      valve(loadObjects("models/valve.obj", {"valve"})),
-      valveSpring(loadObjects("models/valve.obj", {"valveSpring"}))
+    : piston(loadPartObjectsOrBox("piston_assembly", {"Piston.003", "Pistion_Pin.003"})),
+      connectingRod(loadPartObjectsOrBox("piston_assembly", {"Connection_Rod.003"})),
+      valve(loadPartObjectsOrBox("valve", {"valve"})),
+      valveSpring(loadPartObjectsOrBox("valve", {"valveSpring"})), camshaft(loadPartOrBox("camshaft"))
 {}

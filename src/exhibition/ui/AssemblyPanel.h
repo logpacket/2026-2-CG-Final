@@ -1,6 +1,8 @@
 // 조립 패널: 조립 진행도, 미조립 부품 목록과 조립 제어 기능
 #pragma once
 
+#include "exhibition/exhibits/EngineAnimation.h"
+
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -23,7 +25,7 @@ struct AssemblyPanelSettings {
     bool autoAssembleRequested = false;
     bool disassembleAllRequested = false;
 
-    float rpm = 60.0f;
+    float rpm = kDefaultEngineRpm;
     bool startEngineRequested = false;
     bool stopEngineRequested = false;
 };

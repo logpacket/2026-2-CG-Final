@@ -86,7 +86,8 @@ void drawAssemblyPanel(const AssemblyPanelInfo& info, AssemblyPanelSettings& set
 
         ImGui::SetNextItemWidth(-1.0f);
 
-        ImGui::SliderFloat("##EngineRPM", &settings.rpm, 10.0f, 180.0f, "%.0f RPM", ImGuiSliderFlags_NoInput);
+        ImGui::SliderFloat("##EngineRPM", &settings.rpm, kMinEngineRpm, kMaxEngineRpm, "%.0f RPM",
+                           ImGuiSliderFlags_NoInput);
 
         if (info.engineRunning) {
             if (ImGui::Button("Stop Engine", ImVec2(-1.0f, 32.0f))) {

@@ -5,7 +5,6 @@
 #include "core/InputState.h"
 #include "core/math/Ray.h"
 #include "engine/gfx/Material.h"
-#include "engine/gfx/Mesh.h"
 #include "engine/interaction/CameraController.h"
 #include "engine/platform/ImGuiLayer.h"
 #include "engine/platform/Window.h"
@@ -37,16 +36,13 @@ private:
     void handleKeys();
     void render();
     void drawUi();
-
     InputState sceneInput() const;
     glm::vec2 moveAxes() const;
     bool isRunning() const;
-
     Ray cursorRay(const InputState& input) const;
     Material displayMaterial(std::size_t index) const;
 
     void renderAssemblyPreview();
-
     ui::AssemblyPanelInfo assemblyPanelInfo() const;
     std::vector<Transform> explodedDisplayTransforms() const;
 
@@ -63,13 +59,11 @@ private:
 
     EngineAnimation engineAnimation_;
     EngineAnimationMeshes engineAnimationMeshes_;
-    Mesh engineCamshaft_;
 
     Lighting lighting_;  // room_ 보다 아래에 둔다: 전시관 조명을 room_ 에서 받는다
 
     ui::DebugPanelSettings settings_;
     ui::AssemblyPanelSettings assemblySettings_;
-
     bool showUi_ = true;
     bool f1WasDown_ = false;
 };
