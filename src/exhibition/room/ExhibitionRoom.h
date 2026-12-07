@@ -4,6 +4,7 @@
 
 #include "core/geometry/Bvh.h"
 #include "core/geometry/MeshData.h"
+#include "core/math/CircleCollision.h"
 #include "engine/gfx/Mesh.h"
 #include "engine/gfx/Texture.h"
 #include "engine/render/Lighting.h"
@@ -56,6 +57,10 @@ public:
     // 부품이 부딪히는 물체: 전시관(바닥·벽), 엔진 받침대, 부품 받침대
     std::vector<const SceneObject*> solidObjects() const;
 
+    // 1인칭 카메라가 부딪히는 것 (위에서 본 바닥 평면): 전시관 벽 안쪽 원과 부품 받침대 원 11개.
+    // 엔진 받침대는 넣지 않는다.
+    CircleColliders cameraColliders() const { return cameraColliders_; }
+
     // 실내 전시관 조명. 받침대마다 위에서 비추는 스포트라이트, 천장 조명(아래로 넓게 퍼지는 스포트라이트),
     // 약하게 줄인 방향광·앰비언트로 이루어진다. 광원 높이는 전시관 모델 높이에서 정하므로 모델이 바뀌어도 따라간다.
     Lighting lighting() const;
@@ -78,4 +83,5 @@ private:
     SceneObject stage_;
     SceneObject engineStand_;
     std::vector<SceneObject> partsStands_;  // kPartsStandCount 개, partsStandPositionXZ(i) 순서
+    CircleColliders cameraColliders_;
 };

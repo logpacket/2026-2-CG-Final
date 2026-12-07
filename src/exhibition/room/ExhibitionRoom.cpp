@@ -25,6 +25,7 @@ namespace {
 constexpr float kTwoPi = 6.28318530718f;
 constexpr float kFallbackBoxMeters = 1.0f;
 constexpr float kUpFacingMinNormalY = 0.99f;  // 이보다 노멀이 위를 향하면 수평으로 위를 향한 면으로 본다
+constexpr float kWallMaxNormalY = 0.1f;       // 노멀의 y 가 이보다 작으면 세로로 선 면(벽)으로 본다
 
 // 전시관과 받침대는 전시물이 아니므로 금속이 아닌 재질로 둔다.
 constexpr Material kStageMaterial{{0.30f, 0.30f, 0.32f}, 0.0f, 0.80f};
@@ -57,6 +58,33 @@ MeshData loadMeshOrBox(const std::string& objPath)
         std::fprintf(stderr, "[ExhibitionRoom] %s (drawing a box instead)\n", error.what());
         return makeBox(glm::vec3(kFallbackBoxMeters));
     }
+}
+
+// 전시관 벽 안쪽 반지름: 가운데(모델 x·z 중심)를 향한 세로 면 중 가장 먼 꼭짓점까지의 거리.
+// 바깥 벽은 바깥을 향하므로 빠진다. 모델을 다시 내보내도 따라간다.
+float innerWallRadius(const MeshData& mesh, const Aabb& bounds)
+{
+    const glm::vec2 center(bounds.center().x, bounds.center().z);
+    float radius = 0.0f;
+    for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        const glm::vec3& a = mesh.vertices[mesh.indices[i]].position;
+        const glm::vec3& b = mesh.vertices[mesh.indices[i + 1]].position;
+        const glm::vec3& c = mesh.vertices[mesh.indices[i + 2]].position;
+        const glm::vec3 normal = glm::cross(b - a, c - a);
+        const float length = glm::length(normal);
+        if (length <= 0.0f || std::abs(normal.y / length) > kWallMaxNormalY) {
+            continue;
+        }
+        const glm::vec3 middle = (a + b + c) / 3.0f;
+        const glm::vec2 outward = glm::vec2(middle.x, middle.z) - center;
+        if (glm::dot(glm::vec2(normal.x, normal.z), outward) >= 0.0f) {
+            continue;  // 가운데를 등진 면
+        }
+        for (const glm::vec3* vertex : {&a, &b, &c}) {
+            radius = glm::max(radius, glm::length(glm::vec2(vertex->x, vertex->z) - center));
+        }
+    }
+    return radius;
 }
 
 // 바닥판 윗면의 높이: 모델 아래쪽 절반에 있는, 위를 향한 수평 삼각형 중 가장 높은 것.
@@ -234,6 +262,17 @@ ExhibitionRoom::ExhibitionRoom(const MeshData& stageData, const MeshData& engine
     for (std::size_t i = 0; i < kPartsStandCount; ++i) {
         partsStands_.push_back(placedObject(partsStandMesh_, partsStandBvh_, partsStandMaterial,
                                             partsStandPositionXZ(i), partsStandYawRadians(i)));
+    }
+
+    // 카메라 충돌 원: 위치는 놓인 자리(월드 경계 상자의 가운데), 받침대 반지름은 모델 크기에서 구한다
+    const Aabb stageWorld = worldBounds(stage_);
+    cameraColliders_.boundary = {glm::vec2(stageWorld.center().x, stageWorld.center().z),
+                                 innerWallRadius(stageData, stageBounds)};
+    const glm::vec3 standSize = computeBounds(partsStandData).size();
+    const float standRadius = glm::max(standSize.x, standSize.z) * 0.5f;
+    for (const SceneObject& partsStand : partsStands_) {
+        const glm::vec3 center = worldBounds(partsStand).center();
+        cameraColliders_.obstacles.push_back({glm::vec2(center.x, center.z), standRadius});
     }
 }
 

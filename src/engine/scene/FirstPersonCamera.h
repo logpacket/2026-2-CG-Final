@@ -21,6 +21,8 @@ public:
 
     Camera camera() const;
 
+    void setPosition(const glm::vec3& position) { position_ = position; }
+
     glm::vec3 forward() const;  // 바라보는 방향 (단위 벡터)
     const glm::vec3& position() const { return position_; }
     float yawRadians() const { return yawRadians_; }
