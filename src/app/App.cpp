@@ -54,6 +54,7 @@ App::App()
       lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
+
     partInteraction_.rememberInitialTransforms(exhibits_);
 }
 
@@ -122,7 +123,7 @@ void App::render()
 
     const bool engineRunning = engineAnimation_.isRunning();
 
-    const EngineMotion motion = engineAnimation_.motion();
+    const InlineFourEngineMotion motion = engineAnimation_.inlineFourMotion();
 
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const SceneObject& exhibit = exhibits_[i];
@@ -143,19 +144,29 @@ void App::render()
             renderer_.draw(*exhibit.mesh, material, model * motion.crankshaft);
 
         } else if (id == "piston_assembly") {
-            renderer_.draw(engineAnimationMeshes_.piston, material, model * motion.piston);
+            // 피스톤과 커넥팅 로드를 실린더별로 구동한다.
+            for (const CylinderMotion& cylinder : motion.cylinders) {
+                renderer_.draw(engineAnimationMeshes_.piston, material, model * cylinder.piston);
 
-            renderer_.draw(engineAnimationMeshes_.connectingRod, material, model * motion.connectingRod);
+                renderer_.draw(engineAnimationMeshes_.connectingRod, material,
+                               model * cylinder.connectingRod);
+            }
 
         } else if (id == "camshaft") {
-            renderer_.draw(*exhibit.mesh, material, model * motion.camshaft);
+            for (const glm::mat4& transform : motion.camshafts) {
+                renderer_.draw(engineAnimationMeshes_.camshaft, material, model * transform);
+            }
 
         } else if (id == "valve") {
-            renderer_.draw(engineAnimationMeshes_.valve, material, model * motion.valve);
+            // 실린더별 밸브 개폐와 스프링 압축을 표시한다.
+            for (const ValveMotion& valve : motion.valves) {
+                renderer_.draw(engineAnimationMeshes_.valve, material, model * valve.valve);
 
-            renderer_.draw(engineAnimationMeshes_.valveSpring, material, model * motion.valveSpring);
+                renderer_.draw(engineAnimationMeshes_.valveSpring, material, model * valve.spring);
+            }
 
         } else {
+            // 점화 플러그를 포함한 고정 부품은 기존 메시를 사용한다.
             renderer_.draw(*exhibit.mesh, material, model);
         }
     }
@@ -335,12 +346,12 @@ ui::AssemblyPanelInfo App::assemblyPanelInfo() const
 {
     static const std::map<PartId, std::string> partNames{
         {"crankshaft", "Crankshaft + Flywheel + Timing Gear"},
-        {"piston_assembly", "Piston + Connecting Rod"},
+        {"piston_assembly", "Piston + Connecting Rod (x4)"},
         {"oil_pan", "Oil Pan"},
         {"cylinder_head", "Cylinder Head"},
-        {"valve", "Valve + Valve Spring"},
-        {"camshaft", "Camshaft"},
-        {"spark_plug", "Spark Plug"},
+        {"valve", "Valve + Valve Spring (x16)"},
+        {"camshaft", "Camshaft (x2)"},
+        {"spark_plug", "Spark Plug (x4)"},
         {"intake_manifold", "Intake Manifold"},
         {"exhaust_manifold", "Exhaust Manifold"},
         {"head_cap", "Cylinder Head Cap"},
