@@ -10,6 +10,8 @@
 #include "engine/platform/Window.h"
 #include "engine/render/Lighting.h"
 #include "engine/render/Renderer.h"
+#include "exhibition/exhibits/EngineAnimation.h"
+#include "exhibition/exhibits/EngineAnimationMeshes.h"
 #include "exhibition/exhibits/ExhibitSet.h"
 #include "exhibition/exhibits/PartInteraction.h"
 #include "exhibition/room/ExhibitionRoom.h"
@@ -34,13 +36,16 @@ private:
     void handleKeys();
     void render();
     void drawUi();
+
     InputState sceneInput() const;
     glm::vec2 moveAxes() const;
     bool isRunning() const;
+
     Ray cursorRay(const InputState& input) const;
     Material displayMaterial(std::size_t index) const;
 
     void renderAssemblyPreview();
+
     ui::AssemblyPanelInfo assemblyPanelInfo() const;
     std::vector<Transform> explodedDisplayTransforms() const;
 
@@ -48,14 +53,21 @@ private:
     ImGuiLayer imgui_;
     FrameTimer timer_;
     Renderer renderer_;
+
     ExhibitionRoom room_;
     ExhibitSet exhibits_;  // room_ 보다 아래에 둔다: 받침대 높이를 room_ 에서 받아 부품을 놓는다
+
     CameraController cameraController_;
     PartInteraction partInteraction_;
+
+    EngineAnimation engineAnimation_;
+    EngineAnimationMeshes engineAnimationMeshes_;
+
     Lighting lighting_;  // room_ 보다 아래에 둔다: 전시관 조명을 room_ 에서 받는다
 
     ui::DebugPanelSettings settings_;
     ui::AssemblyPanelSettings assemblySettings_;
+
     bool showUi_ = true;
     bool f1WasDown_ = false;
 };

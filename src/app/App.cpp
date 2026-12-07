@@ -13,6 +13,7 @@
 #include <glm/vec3.hpp>
 
 #include <map>
+#include <string>
 #include <vector>
 
 namespace {
@@ -27,6 +28,7 @@ constexpr float kHighlightAmount = 0.45f;
 
 constexpr glm::vec3 kAssemblyPreviewColor{0.3f, 0.8f, 1.0f};
 constexpr float kAssemblyPreviewOpacity = 0.35f;
+
 constexpr float kExplodedGapMeters = 0.35f;
 constexpr float kSameDirectionThreshold = 0.95f;
 
@@ -43,16 +45,19 @@ float keyAxis(const Window& window, int positiveKey, int negativeKey)
 Material highlighted(Material material, const glm::vec3& color)
 {
     material.baseColor = glm::mix(material.baseColor, color, kHighlightAmount);
+
     return material;
 }
 
 }  // namespace
+
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
       exhibits_(exhibitSpecs(), room_.partsStandTopMeters(), room_.solidObjects()),
       lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
+
     partInteraction_.rememberInitialTransforms(exhibits_);
 }
 
@@ -60,11 +65,14 @@ void App::run()
 {
     while (!window_.shouldClose()) {
         window_.pollEvents();
+
         if (window_.isMinimized()) {
             window_.waitEvents();  // 최소화 중에는 CPU 를 쓰지 않고 기다린다
             continue;
         }
+
         timer_.tick(glfwGetTime());
+
         imgui_.beginFrame();
 
         update();
@@ -72,6 +80,7 @@ void App::run()
         drawUi();
 
         imgui_.endFrame();
+
         window_.swapBuffers();
     }
 }
@@ -79,8 +88,16 @@ void App::run()
 void App::update()
 {
     handleKeys();
+
     const InputState input = sceneInput();
+
     cameraController_.update(input, moveAxes(), isRunning(), timer_.deltaSeconds());
+
+    if (engineAnimation_.isRunning()) {
+        engineAnimation_.update(timer_.deltaSeconds());
+        return;
+    }
+
     if (assemblySettings_.explodedAmount > 0.0f && !partInteraction_.isBusy() &&
         !partInteraction_.isGrabbing()) {
         return;
@@ -89,35 +106,81 @@ void App::update()
     partInteraction_.update(input, cursorRay(input), exhibits_, settings_.collisionEnabled,
                             timer_.deltaSeconds());
 }
+
 void App::handleKeys()
 {
     if (imgui_.wantsKeyboard()) {
         return;
     }
+
     if (window_.isKeyDown(GLFW_KEY_ESCAPE)) {
         window_.requestClose();
     }
+
     const bool f1Down = window_.isKeyDown(GLFW_KEY_F1);
+
     if (f1Down && !f1WasDown_) {
         showUi_ = !showUi_;
     }
+
     f1WasDown_ = f1Down;
 }
+
 void App::render()
 {
     renderer_.beginFrame(cameraController_.camera(), lighting_, window_.framebufferSize(),
                          settings_.clearColor);
+
     room_.draw(renderer_);
 
     const auto displayTransforms = explodedDisplayTransforms();
+
+    const bool engineRunning = engineAnimation_.isRunning();
+
+    const EngineMotion motion = engineAnimation_.motion();
+
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         const SceneObject& exhibit = exhibits_[i];
-        renderer_.draw(*exhibit.mesh, displayMaterial(i), displayTransforms[i].matrix());
+
+        const glm::mat4 model = displayTransforms[i].matrix();
+
+        const Material material = engineRunning ? exhibit.material : displayMaterial(i);
+
+        if (!engineRunning) {
+            renderer_.draw(*exhibit.mesh, material, model);
+
+            continue;
+        }
+
+        const auto& id = exhibits_.id(i);
+
+        if (id == "crankshaft") {
+            renderer_.draw(*exhibit.mesh, material, model * motion.crankshaft);
+
+        } else if (id == "piston_assembly") {
+            renderer_.draw(engineAnimationMeshes_.piston, material, model * motion.piston);
+
+            renderer_.draw(engineAnimationMeshes_.connectingRod, material, model * motion.connectingRod);
+
+        } else if (id == "camshaft") {
+            renderer_.draw(*exhibit.mesh, material, model * motion.camshaft);
+
+        } else if (id == "valve") {
+            renderer_.draw(engineAnimationMeshes_.valve, material, model * motion.valve);
+
+            renderer_.draw(engineAnimationMeshes_.valveSpring, material, model * motion.valveSpring);
+
+        } else {
+            renderer_.draw(*exhibit.mesh, material, model);
+        }
     }
 
-    renderAssemblyPreview();
+    if (!engineRunning) {
+        renderAssemblyPreview();
+    }
 
     renderer_.endFrame();
+
     VE_GL_CHECK();
 }
 
@@ -138,6 +201,7 @@ void App::renderAssemblyPreview()
     const SceneObject& exhibit = exhibits_[*selected];
 
     Material material = exhibit.material;
+
     material.baseColor = kAssemblyPreviewColor;
     material.metallic = 0.0f;
     material.roughness = 0.6f;
@@ -148,6 +212,7 @@ void App::renderAssemblyPreview()
 std::vector<Transform> App::explodedDisplayTransforms() const
 {
     std::vector<Transform> displayTransforms;
+
     displayTransforms.reserve(exhibits_.size());
 
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
@@ -156,26 +221,32 @@ std::vector<Transform> App::explodedDisplayTransforms() const
 
     const float amount = glm::clamp(assemblySettings_.explodedAmount, 0.0f, 1.0f);
 
-    if (amount <= 0.0f || partInteraction_.isGrabbing() || partInteraction_.isBusy()) {
+    if (amount <= 0.0f || partInteraction_.isGrabbing() || partInteraction_.isBusy() ||
+        engineAnimation_.isRunning()) {
         return displayTransforms;
     }
 
     std::map<PartId, std::size_t> indexById;
+
     std::vector<PartId> roots;
+
     roots.reserve(exhibits_.size());
 
     std::vector<glm::vec3> directions(exhibits_.size(), glm::vec3(0.0f));
+
     std::map<PartId, float> liftsByRoot;
     std::map<PartId, float> lowestByRoot;
 
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         indexById.emplace(exhibits_.id(i), i);
+
         roots.push_back(partInteraction_.assembly().rootOf(exhibits_.id(i)));
 
         const Aabb bounds = worldBounds(exhibits_[i]);
 
         if (!bounds.isEmpty()) {
             const auto lowest = lowestByRoot.try_emplace(roots.back(), bounds.min.y).first;
+
             lowest->second = glm::min(lowest->second, bounds.min.y);
         }
     }
@@ -199,6 +270,7 @@ std::vector<Transform> App::explodedDisplayTransforms() const
         const std::size_t partIndex = part->second;
 
         const PartId& rootId = roots[partIndex];
+
         const auto root = indexById.find(rootId);
 
         if (root == indexById.end()) {
@@ -244,6 +316,7 @@ std::vector<Transform> App::explodedDisplayTransforms() const
         displayTransforms[partIndex].position += direction * distance;
 
         directions[partIndex] = direction;
+
         liftsByRoot.try_emplace(rootId, 0.0f);
     }
 
@@ -252,7 +325,7 @@ std::vector<Transform> App::explodedDisplayTransforms() const
             glm::mix(exhibits_[i].transform.position, displayTransforms[i].position, amount);
     }
 
-    // 아래쪽으로 분해되는 부품이 기존 받침 높이보다 아래로 내려가지 않도록 조립체의 표시 높이를 보정한다.
+    // 기존 받침 높이보다 아래로 내려가지 않도록 조립체의 표시 높이를 보정한다.
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         auto lift = liftsByRoot.find(roots[i]);
 
@@ -298,6 +371,7 @@ ui::AssemblyPanelInfo App::assemblyPanelInfo() const
     };
 
     ui::AssemblyPanelInfo info;
+
     const auto& slots = partInteraction_.assembly().slots();
 
     info.totalSlots = slots.size();
@@ -309,10 +383,17 @@ ui::AssemblyPanelInfo App::assemblyPanelInfo() const
         }
 
         const PartId& partId = slots[i].partId;
+
         const auto name = partNames.find(partId);
 
         info.remainingParts.push_back(name != partNames.end() ? name->second : partId);
     }
+
+    info.engineRunning = engineAnimation_.isRunning();
+
+    info.engineCanStart = !info.engineRunning && info.totalSlots > 0 &&
+                          info.attachedSlots == info.totalSlots && !partInteraction_.isBusy() &&
+                          !partInteraction_.isGrabbing() && assemblySettings_.explodedAmount <= 0.0f;
 
     return info;
 }
@@ -322,10 +403,13 @@ void App::drawUi()
     if (!showUi_) {
         return;
     }
+
     ui::DebugPanelInfo info;
+
     info.fps = timer_.fps();
     info.frameMs = timer_.frameMilliseconds();
     info.framebufferSize = window_.framebufferSize();
+
     ui::drawDebugPanel(info, settings_);
 
     if (settings_.vsync != window_.isVSync()) {
@@ -334,28 +418,45 @@ void App::drawUi()
 
     ui::drawAssemblyPanel(assemblyPanelInfo(), assemblySettings_);
 
-    if (assemblySettings_.autoAssembleRequested) {
-        const auto solids = room_.solidObjects();
+    engineAnimation_.setRpm(assemblySettings_.rpm);
 
-        // 중앙 엔진 받침대의 실제 경계 상자를 사용한다.
-        if (solids.size() > 1) {
-            partInteraction_.startAutoAssembly(exhibits_, worldBounds(*solids[1]),
-                                               settings_.collisionEnabled);
+    if (assemblySettings_.stopEngineRequested) {
+        engineAnimation_.stop();
+
+    } else if (assemblySettings_.startEngineRequested && assemblyPanelInfo().engineCanStart) {
+        engineAnimation_.start();
+    }
+
+    assemblySettings_.startEngineRequested = false;
+    assemblySettings_.stopEngineRequested = false;
+
+    if (!engineAnimation_.isRunning()) {
+        if (assemblySettings_.autoAssembleRequested) {
+            const auto solids = room_.solidObjects();
+
+            // 중앙 엔진 받침대의 실제 경계 상자를 사용한다.
+            if (solids.size() > 1) {
+                partInteraction_.startAutoAssembly(exhibits_, worldBounds(*solids[1]),
+                                                   settings_.collisionEnabled);
+            }
+
+        } else if (assemblySettings_.disassembleAllRequested) {
+            partInteraction_.startDisassembly(exhibits_);
         }
-    } else if (assemblySettings_.disassembleAllRequested) {
-        partInteraction_.startDisassembly(exhibits_);
     }
 
     assemblySettings_.autoAssembleRequested = false;
     assemblySettings_.disassembleAllRequested = false;
 
-    if (partInteraction_.isBusy() || partInteraction_.isGrabbing()) {
+    if (partInteraction_.isBusy() || partInteraction_.isGrabbing() || engineAnimation_.isRunning()) {
         assemblySettings_.explodedAmount = 0.0f;
     }
 }
+
 InputState App::sceneInput() const
 {
     const InputState& input = window_.input();
+
     return imgui_.wantsMouse() ? withoutNewMouseInput(input) : input;
 }
 
@@ -364,6 +465,7 @@ glm::vec2 App::moveAxes() const
     if (imgui_.wantsKeyboard()) {
         return glm::vec2(0.0f);
     }
+
     return {keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S)};
 }
 
@@ -371,18 +473,24 @@ bool App::isRunning() const
 {
     return window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
 }
+
 Ray App::cursorRay(const InputState& input) const
 {
     const glm::mat4 viewProjection =
         cameraController_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
+
     const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
+
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
 }
+
 Material App::displayMaterial(std::size_t index) const
 {
     const Material& material = exhibits_[index].material;
+
     if (partInteraction_.selected() != index) {
         return material;
     }
+
     return highlighted(material, partInteraction_.isBlocked() ? kBlockedColor : kSelectedColor);
 }

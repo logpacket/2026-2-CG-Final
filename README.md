@@ -78,6 +78,7 @@ ctest --preset <preset>
 | Esc | 종료 |
 
 Assembly 패널:
+
 | 기능 | 동작 |
 |---|---|
 | Assembly Progress | 전체 조립 슬롯 중 조립된 슬롯의 수와 진행률 표시 |
@@ -85,11 +86,16 @@ Assembly 패널:
 | Exploded View | 0~1 사이의 슬라이더로 분해 정도 조절 |
 | Auto Assemble | 중앙 엔진 단상에서 부품을 순차적으로 자동 조립 |
 | Disassemble All | 모든 부품을 분해하고 초기 전시 위치로 복원 |
+| Start Engine / Stop Engine | 엔진 구동 시작 · 정지 |
+| RPM | 엔진 회전 속도 조절 (10~180 RPM) |
 
 - 분해도 표시 중에는 부품 드래그를 제한한다.
 - 분해도는 렌더링 위치에만 적용되며 실제 조립 상태는 유지된다.
 - 자동 조립은 Collision 설정에 따라 BVH 최종 위치 충돌 검사를 수행한다.
 - 자동 조립 및 전체 분해에는 0.3초 보간 애니메이션을 적용한다.
+- 조립이 완료되고 Exploded View 가 0일 때 엔진을 구동할 수 있다.
+- 엔진 구동 중에는 부품 드래그 및 조립 · 분해를 제한한다.
+- 엔진 구동을 정지하면 기존 조립 상태로 돌아간다.
 
 코드 검사:
 
@@ -124,7 +130,7 @@ graph TD
 | 모듈 (CMake 타깃) | 하는 일 | 하위 폴더 [담당] |
 |---|---|---|
 | `app` (`VirtualExhibition`) | 모든 모듈을 조립하는 메인 루프 | [코어] |
-| `exhibition` (`ve_exhibition`) | 전시관 내용 | `room/` 방·전시대·조명 [A], `exhibits/` 전시물·데이터 로더 [B], `ui/` ImGui 패널 [B] |
+| `exhibition` (`ve_exhibition`) | 전시관 내용 | `room/` 방·전시대·조명 [A], `exhibits/` 전시물·데이터 로더·엔진 구동 [B], `ui/` ImGui 패널 [B] |
 | `engine` (`ve_engine`) | 화면에 그리고 조작하는 공통 기능 | `platform/` 창·입력·ImGui 초기화, `gfx/` OpenGL 래퍼, `scene/` Transform·Entity·Camera, `interaction/` 피킹·조립 규칙 [코어], `render/` 렌더러·PBR [코어]·그림자 [A] |
 | `core` (`ve_core`) | GL·GLFW 없는 기반 코드 (수학, FrameTimer, 입력 상태, 에셋 경로) | `math/` Aabb, `geometry/` MeshData·기본 도형·OBJ 로더 [코어] |
 
@@ -137,8 +143,5 @@ graph TD
   (`core/AssetPath.h`) 로 경로를 만든다. 기준 폴더는 CMake 가 넣어 주므로 어디서 실행해도 같은 파일을 찾는다.
 - 전시할 부품 목록은 `exhibition/exhibits/Exhibits.cpp` 의 `exhibitSpecs()` 에 있다. OBJ 경로, 색, 바닥 위 자리를
   한 줄씩 적으면 시작할 때 읽어서 바닥(y = 0)에 놓는다. 읽지 못한 파일은 1 m 상자로 대신 그린다.
-- `exhibition/ui/AssemblyPanel.h`, `AssemblyPanel.cpp`: 조립 진행률, 미조립 부품 목록, 분해도 슬라이더 및 자동 조립·전체 분해 UI를 담당한다.
-- `exhibition/exhibits/PartInteraction.h`, `PartInteraction.cpp`: 수동 조립, 조립체 이동, 자동 조립 및 전체 분해 로직을 담당한다.
-- `app/App.cpp`: Assembly 패널과 조립 로직을 연결하고 분해도의 렌더링 위치를 계산한다.
 - 좌표계는 오른손 좌표계이고 Y축이 위, 길이 1 = 1 m 이다. 삼각형은 앞면에서 볼 때 정점이 반시계 순서로 놓인다
   (`core/geometry/MeshData.h`).

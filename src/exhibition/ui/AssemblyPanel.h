@@ -12,6 +12,9 @@ struct AssemblyPanelInfo {
     std::size_t totalSlots = 0;
 
     std::vector<std::string> remainingParts;
+
+    bool engineRunning = false;
+    bool engineCanStart = false;
 };
 
 struct AssemblyPanelSettings {
@@ -19,6 +22,10 @@ struct AssemblyPanelSettings {
 
     bool autoAssembleRequested = false;
     bool disassembleAllRequested = false;
+
+    float rpm = 60.0f;
+    bool startEngineRequested = false;
+    bool stopEngineRequested = false;
 };
 
 void drawAssemblyPanel(const AssemblyPanelInfo& info, AssemblyPanelSettings& settings);
