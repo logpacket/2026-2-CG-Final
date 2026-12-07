@@ -18,6 +18,7 @@ public:
     // axes.x: 오른쪽(+) / 왼쪽(-), axes.y: 앞(+) / 뒤(-). 위아래를 보고 있어도 바닥과 평행하게 meters 만큼 움직인다.
     // 대각선(두 키를 함께)이라고 더 빨라지지 않는다.
     void move(const glm::vec2& axes, float meters);
+    glm::vec3 walkOffset(const glm::vec2& axes, float meters) const;
 
     Camera camera() const;
 

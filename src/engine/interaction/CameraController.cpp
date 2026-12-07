@@ -14,7 +14,6 @@ constexpr float kInitialEyePitchRadians = -0.12f;
 constexpr float kLookRadiansPerPixel = 0.003f;
 constexpr float kWalkMetersPerSecond = 12.0f;  // 전시관이 넓어서(지름 약 140 m) 빠르게 걷는다
 constexpr float kRunMultiplier = 3.0f;
-constexpr float kBodyRadiusMeters = 0.5f;  // 카메라를 이 반지름의 세로 기둥(서 있는 사람)으로 보고 부딪힌다
 
 }  // namespace
 
@@ -23,16 +22,18 @@ CameraController::CameraController()
 {}
 
 void CameraController::update(const InputState& input, const glm::vec2& moveAxes, bool isRunning,
-                              float deltaSeconds)
+                              float deltaSeconds, const std::vector<const SceneObject*>& obstacles)
 {
     // 한 번에 몸 반지름보다 많이 움직이면 얇은 곳을 건너뛸 수 있으므로 나눠서 움직이며 밀어낸다
     const float meters = kWalkMetersPerSecond * (isRunning ? kRunMultiplier : 1.0f) * deltaSeconds;
-    const int steps = std::max(1, static_cast<int>(std::ceil(meters / kBodyRadiusMeters)));
+    const int steps = std::max(1, static_cast<int>(std::ceil(meters / body_.radiusMeters)));
     for (int step = 0; step < steps; ++step) {
-        firstPerson_.move(moveAxes, meters / static_cast<float>(steps));
-        const glm::vec3 position = firstPerson_.position();
-        const glm::vec2 resolved = pushOut(glm::vec2(position.x, position.z), kBodyRadiusMeters, colliders_);
-        firstPerson_.setPosition(glm::vec3(resolved.x, position.y, resolved.y));
+        const glm::vec3 from = firstPerson_.position();
+        const glm::vec3 moved =
+            moveCameraBody(from, from + firstPerson_.walkOffset(moveAxes, meters / static_cast<float>(steps)),
+                           body_, obstacles);
+        const glm::vec2 resolved = pushOut(glm::vec2(moved.x, moved.z), body_.radiusMeters, colliders_);
+        firstPerson_.setPosition(glm::vec3(resolved.x, moved.y, resolved.y));
     }
 
     if (input.rightButton.pressed) {

@@ -139,6 +139,38 @@ std::optional<float> Bvh::raycast(const Ray& rayModel) const
     return nearest;
 }
 
+std::vector<Triangle> Bvh::trianglesNear(const Aabb& boxModel) const
+{
+    std::vector<Triangle> found;
+    if (empty()) {
+        return found;
+    }
+    std::vector<std::uint32_t> pending{0};
+    while (!pending.empty()) {
+        const BvhNode& node = nodes_[pending.back()];
+        pending.pop_back();
+        if (!node.bounds.overlaps(boxModel)) {
+            continue;
+        }
+        if (!node.isLeaf()) {
+            pending.push_back(node.firstChild);
+            pending.push_back(node.firstChild + 1);
+            continue;
+        }
+        for (std::uint32_t i = 0; i < node.triangleCount; ++i) {
+            const Triangle& triangle = triangles_[node.firstTriangle + i];
+            Aabb triangleBounds;
+            triangleBounds.expand(triangle.a);
+            triangleBounds.expand(triangle.b);
+            triangleBounds.expand(triangle.c);
+            if (triangleBounds.overlaps(boxModel)) {
+                found.push_back(triangle);
+            }
+        }
+    }
+    return found;
+}
+
 bool Bvh::overlaps(const glm::mat4& worldFromThis, const Bvh& other, const glm::mat4& worldFromOther) const
 {
     if (empty() || other.empty()) {

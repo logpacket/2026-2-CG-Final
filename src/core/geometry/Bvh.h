@@ -30,6 +30,7 @@ public:
     Aabb bounds() const;
 
     std::optional<float> raycast(const Ray& rayModel) const;
+    std::vector<Triangle> trianglesNear(const Aabb& boxModel) const;
 
     bool overlaps(const glm::mat4& worldFromThis, const Bvh& other, const glm::mat4& worldFromOther) const;
 
