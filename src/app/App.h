@@ -38,6 +38,7 @@ private:
     void drawUi();
     InputState sceneInput() const;
     glm::vec2 moveAxes() const;
+    float climbAxis() const;
     bool isRunning() const;
     Ray cursorRay(const InputState& input) const;
     Material displayMaterial(std::size_t index) const;

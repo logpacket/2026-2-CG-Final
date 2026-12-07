@@ -303,6 +303,11 @@ float ExhibitionRoom::partsStandTopMeters() const
     return topMeters(partsStands_.front());
 }
 
+float ExhibitionRoom::ceilingMeters() const
+{
+    return topMeters(stage_);
+}
+
 Lighting ExhibitionRoom::lighting() const
 {
     Lighting lighting;
@@ -310,7 +315,7 @@ Lighting ExhibitionRoom::lighting() const
     lighting.ambientSkyColor = kIndoorAmbientSkyColor;
     lighting.ambientGroundColor = kIndoorAmbientGroundColor;
 
-    const float lightHeight = topMeters(stage_) - kLightBelowStageTopMeters;
+    const float lightHeight = ceilingMeters() - kLightBelowStageTopMeters;
     std::vector<LocalLight>& lights = lighting.localLights;
 
     for (std::size_t i = 0; i < kPartsStandCount; ++i) {

@@ -55,6 +55,7 @@ App::App()
 {
     settings_.vsync = window_.isVSync();
     cameraController_.setColliders(room_.cameraColliders());
+    cameraController_.setCeiling(room_.ceilingMeters());
     partInteraction_.rememberInitialTransforms(exhibits_);
 }
 
@@ -84,7 +85,7 @@ void App::update()
 
     const InputState input = sceneInput();
 
-    cameraController_.update(input, moveAxes(), isRunning(), timer_.deltaSeconds());
+    cameraController_.update(input, moveAxes(), climbAxis(), isRunning(), timer_.deltaSeconds());
 
     if (engineAnimation_.isRunning()) {
         engineAnimation_.update(timer_.deltaSeconds());
@@ -445,6 +446,14 @@ glm::vec2 App::moveAxes() const
         return glm::vec2(0.0f);
     }
     return {keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S)};
+}
+
+float App::climbAxis() const
+{
+    if (imgui_.wantsKeyboard()) {
+        return 0.0f;
+    }
+    return keyAxis(window_, GLFW_KEY_Q, GLFW_KEY_Z);
 }
 
 bool App::isRunning() const
