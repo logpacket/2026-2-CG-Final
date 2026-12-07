@@ -25,6 +25,8 @@ struct AssemblyPanelSettings {
     bool autoAssembleRequested = false;
     bool disassembleAllRequested = false;
 
+    bool xrayEnabled = false;
+
     float rpm = kDefaultEngineRpm;
     bool startEngineRequested = false;
     bool stopEngineRequested = false;

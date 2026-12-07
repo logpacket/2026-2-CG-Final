@@ -12,12 +12,14 @@
 #include "engine/render/Renderer.h"
 #include "exhibition/exhibits/EngineAnimation.h"
 #include "exhibition/exhibits/EngineAnimationMeshes.h"
+#include "exhibition/exhibits/EngineXray.h"
 #include "exhibition/exhibits/ExhibitSet.h"
 #include "exhibition/exhibits/PartInteraction.h"
 #include "exhibition/room/ExhibitionRoom.h"
 #include "exhibition/ui/AssemblyPanel.h"
 #include "exhibition/ui/DebugPanel.h"
 
+#include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 
 #include <cstddef>
@@ -39,9 +41,11 @@ private:
     void drawUi();
     InputState sceneInput() const;
     glm::vec2 moveAxes() const;
+    float climbAxis() const;
     bool isRunning() const;
     Ray cursorRay(const InputState& input) const;
     Material displayMaterial(std::size_t index) const;
+    void drawExhibit(std::size_t index, const Mesh& mesh, const Material& material, const glm::mat4& model);
 
     void renderAssemblyPreview();
     ui::AssemblyPanelInfo assemblyPanelInfo() const;
@@ -60,6 +64,7 @@ private:
 
     EngineAnimation engineAnimation_;
     EngineAnimationMeshes engineAnimationMeshes_;
+    XrayFade xray_;
 
     Lighting lighting_;  // room_ 보다 아래에 둔다: 전시관 조명을 room_ 에서 받는다
 
@@ -67,4 +72,5 @@ private:
     ui::AssemblyPanelSettings assemblySettings_;
     bool showUi_ = true;
     bool f1WasDown_ = false;
+    bool xWasDown_ = false;
 };

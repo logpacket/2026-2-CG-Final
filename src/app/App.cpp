@@ -57,6 +57,7 @@ App::App()
 {
     settings_.vsync = window_.isVSync();
     cameraController_.setColliders(room_.cameraColliders());
+    cameraController_.setCeiling(room_.ceilingMeters());
     partInteraction_.rememberInitialTransforms(exhibits_);
 }
 
@@ -83,6 +84,8 @@ void App::run()
 void App::update()
 {
     handleKeys();
+    xray_.setEnabled(assemblySettings_.xrayEnabled);
+    xray_.update(timer_.deltaSeconds());
 
     const InputState input = sceneInput();
 
@@ -122,7 +125,7 @@ void App::moveCamera(const InputState& input)
             obstacles.push_back(&exhibit);
         }
     }
-    cameraController_.update(input, moveAxes(), isRunning(), timer_.deltaSeconds(), obstacles);
+    cameraController_.update(input, moveAxes(), climbAxis(), isRunning(), timer_.deltaSeconds(), obstacles);
 }
 
 void App::handleKeys()
@@ -138,6 +141,11 @@ void App::handleKeys()
         showUi_ = !showUi_;
     }
     f1WasDown_ = f1Down;
+    const bool xDown = window_.isKeyDown(GLFW_KEY_X);
+    if (xDown && !xWasDown_) {
+        assemblySettings_.xrayEnabled = !assemblySettings_.xrayEnabled;
+    }
+    xWasDown_ = xDown;
 }
 void App::render()
 {
@@ -159,7 +167,7 @@ void App::render()
         const Material material = engineRunning ? exhibit.material : displayMaterial(i);
 
         if (!engineRunning) {
-            renderer_.draw(*exhibit.mesh, material, model);
+            drawExhibit(i, *exhibit.mesh, material, model);
 
             continue;
         }
@@ -193,7 +201,7 @@ void App::render()
 
         } else {
             // 점화 플러그를 포함한 고정 부품은 기존 메시를 사용한다.
-            renderer_.draw(*exhibit.mesh, material, model);
+            drawExhibit(i, *exhibit.mesh, material, model);
         }
     }
 
@@ -473,6 +481,14 @@ glm::vec2 App::moveAxes() const
     return {keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S)};
 }
 
+float App::climbAxis() const
+{
+    if (imgui_.wantsKeyboard()) {
+        return 0.0f;
+    }
+    return keyAxis(window_, GLFW_KEY_Q, GLFW_KEY_Z);
+}
+
 bool App::isRunning() const
 {
     return window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
@@ -491,4 +507,13 @@ Material App::displayMaterial(std::size_t index) const
         return material;
     }
     return highlighted(material, partInteraction_.isBlocked() ? kBlockedColor : kSelectedColor);
+}
+
+void App::drawExhibit(std::size_t index, const Mesh& mesh, const Material& material, const glm::mat4& model)
+{
+    if (xray_.amount() > 0.0f && isEngineShell(exhibits_.id(index))) {
+        renderer_.drawXray(mesh, material, model, xray_.amount());
+    } else {
+        renderer_.draw(mesh, material, model);
+    }
 }

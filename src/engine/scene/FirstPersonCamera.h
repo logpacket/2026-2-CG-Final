@@ -1,4 +1,4 @@
-// 1인칭(FPS) 카메라 조작. 카메라 위치에서 고개를 돌리고(yaw·pitch), 바닥과 평행하게 걸어 다닌다.
+// 1인칭(FPS) 카메라 조작. 카메라 위치에서 고개를 돌리고(yaw·pitch), 바닥과 평행하게 걸어 다니고, 위아래로 오르내린다.
 #pragma once
 
 #include "engine/scene/Camera.h"
@@ -19,6 +19,7 @@ public:
     // 대각선(두 키를 함께)이라고 더 빨라지지 않는다.
     void move(const glm::vec2& axes, float meters);
     glm::vec3 walkOffset(const glm::vec2& axes, float meters) const;
+    void climb(float meters) { position_.y += meters; }
 
     Camera camera() const;
 
