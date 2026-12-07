@@ -50,6 +50,14 @@ PartInteraction::PartInteraction()
     assembly_.setSlots(assemblySlots());
 }
 
+std::vector<std::size_t> PartInteraction::heldIndices(const ExhibitSet& exhibits) const
+{
+    if (!isGrabbing() || !selected_.has_value()) {
+        return {};
+    }
+    return assemblyIndices(exhibits, assembly_, exhibits.id(*selected_));
+}
+
 void PartInteraction::update(const InputState& input, const Ray& cursorRay, ExhibitSet& exhibits,
                              bool avoidOverlap, float deltaSeconds)
 {

@@ -19,6 +19,7 @@ struct DebugPanelSettings {
     glm::vec3 clearColor{0.10f, 0.11f, 0.13f};
     bool vsync = true;
     bool collisionEnabled = true;
+    bool cameraCollisionEnabled = true;
     bool showImGuiDemo = false;
 };
 

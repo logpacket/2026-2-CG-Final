@@ -87,6 +87,15 @@ Triangle Triangle::transformed(const glm::mat4& matrix) const
             glm::vec3(matrix * glm::vec4(c, 1.0f))};
 }
 
+Aabb Triangle::bounds() const
+{
+    Aabb box;
+    box.expand(a);
+    box.expand(b);
+    box.expand(c);
+    return box;
+}
+
 bool Triangle::overlaps(const Triangle& other) const
 {
     const Triangle& first = *this;

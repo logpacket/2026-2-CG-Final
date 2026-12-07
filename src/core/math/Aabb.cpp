@@ -2,6 +2,7 @@
 
 #include <glm/common.hpp>
 #include <glm/vec4.hpp>
+#include <glm/vector_relational.hpp>
 
 namespace {
 
@@ -27,6 +28,20 @@ bool Aabb::overlaps(const Aabb& other) const
     }
     return min.x <= other.max.x && other.min.x <= max.x && min.y <= other.max.y && other.min.y <= max.y &&
            min.z <= other.max.z && other.min.z <= max.z;
+}
+
+bool Aabb::contains(const Aabb& inner) const
+{
+    return !isEmpty() && glm::all(glm::lessThanEqual(min, inner.min)) &&
+           glm::all(glm::lessThanEqual(inner.max, max));
+}
+
+Aabb Aabb::grown(float margin) const
+{
+    Aabb result = *this;
+    result.min -= glm::vec3(margin);
+    result.max += glm::vec3(margin);
+    return result;
 }
 
 glm::vec3 Aabb::center() const

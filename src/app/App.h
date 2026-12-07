@@ -35,6 +35,7 @@ public:
 
 private:
     void update();
+    void moveCamera(const InputState& input);
     void handleKeys();
     void render();
     void drawUi();

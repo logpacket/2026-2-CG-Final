@@ -31,6 +31,11 @@ void FirstPersonCamera::look(float deltaYawRadians, float deltaPitchRadians)
 
 void FirstPersonCamera::move(const glm::vec2& axes, float meters)
 {
+    position_ += walkOffset(axes, meters);
+}
+
+glm::vec3 FirstPersonCamera::walkOffset(const glm::vec2& axes, float meters) const
+{
     glm::vec2 direction = axes;
     const float length = glm::length(direction);
     if (length > 1.0f) {
@@ -38,7 +43,7 @@ void FirstPersonCamera::move(const glm::vec2& axes, float meters)
     }
     const glm::vec3 right(std::cos(yawRadians_), 0.0f, -std::sin(yawRadians_));
     const glm::vec3 flatForward(-std::sin(yawRadians_), 0.0f, -std::cos(yawRadians_));
-    position_ += (right * direction.x + flatForward * direction.y) * meters;
+    return (right * direction.x + flatForward * direction.y) * meters;
 }
 
 Camera FirstPersonCamera::camera() const

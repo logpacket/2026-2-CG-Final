@@ -12,6 +12,8 @@
 #include <glm/matrix.hpp>
 #include <glm/vec3.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <map>
 #include <string>
 #include <vector>
@@ -87,7 +89,7 @@ void App::update()
 
     const InputState input = sceneInput();
 
-    cameraController_.update(input, moveAxes(), climbAxis(), isRunning(), timer_.deltaSeconds());
+    moveCamera(input);
 
     if (engineAnimation_.isRunning()) {
         engineAnimation_.update(timer_.deltaSeconds());
@@ -102,6 +104,30 @@ void App::update()
     partInteraction_.update(input, cursorRay(input), exhibits_, settings_.collisionEnabled,
                             timer_.deltaSeconds());
 }
+
+void App::moveCamera(const InputState& input)
+{
+    std::vector<SceneObject> exhibitsAsShown;
+    std::vector<const SceneObject*> obstacles;
+    cameraController_.setCollisionEnabled(settings_.cameraCollisionEnabled);
+    if (settings_.cameraCollisionEnabled) {
+        const std::vector<Transform> transforms = explodedDisplayTransforms();
+        const std::vector<std::size_t> held = partInteraction_.heldIndices(exhibits_);
+        exhibitsAsShown.reserve(exhibits_.size());
+        for (std::size_t i = 0; i < exhibits_.size(); ++i) {
+            if (std::find(held.begin(), held.end(), i) != held.end()) {
+                continue;
+            }
+            exhibitsAsShown.push_back(exhibits_[i]);
+            exhibitsAsShown.back().transform = transforms[i];
+        }
+        for (const SceneObject& exhibit : exhibitsAsShown) {
+            obstacles.push_back(&exhibit);
+        }
+    }
+    cameraController_.update(input, moveAxes(), climbAxis(), isRunning(), timer_.deltaSeconds(), obstacles);
+}
+
 void App::handleKeys()
 {
     if (imgui_.wantsKeyboard()) {

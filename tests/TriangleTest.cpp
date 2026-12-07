@@ -76,3 +76,16 @@ TEST_CASE(triangleBoxOverlapUsesTrianglePlaneNotJustBounds)
     CHECK(touchingFace.overlaps(box));
     CHECK(!touchingFace.overlaps(Aabb{}));
 }
+
+TEST_CASE(triangleBoundsWrapAllThreeCorners)
+{
+    const Triangle triangle{glm::vec3(1.0f, -2.0f, 0.0f), glm::vec3(-1.0f, 3.0f, 0.5f),
+                            glm::vec3(0.0f, 0.0f, -4.0f)};
+    const Aabb box = triangle.bounds();
+    CHECK_NEAR(box.min.x, -1.0, kEpsilon);
+    CHECK_NEAR(box.min.y, -2.0, kEpsilon);
+    CHECK_NEAR(box.min.z, -4.0, kEpsilon);
+    CHECK_NEAR(box.max.x, 1.0, kEpsilon);
+    CHECK_NEAR(box.max.y, 3.0, kEpsilon);
+    CHECK_NEAR(box.max.z, 0.5, kEpsilon);
+}

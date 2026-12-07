@@ -192,3 +192,24 @@ TEST_CASE(emptyBvhNeverHits)
     CHECK(!empty.overlaps(glm::mat4(1.0f), box, glm::mat4(1.0f)));
     CHECK(empty.bounds().isEmpty());
 }
+
+TEST_CASE(bvhTrianglesNearReturnsOnlyTrianglesTouchingTheBox)
+{
+    const Bvh box(makeBox(glm::vec3(1.0f)));
+    Aabb nearRightFace;
+    nearRightFace.expand(glm::vec3(0.4f, -0.1f, -0.1f));
+    nearRightFace.expand(glm::vec3(0.6f, 0.1f, 0.1f));
+    const std::vector<Triangle> found = box.trianglesNear(nearRightFace);
+    CHECK(found.size() == 2);
+    for (const Triangle& triangle : found) {
+        CHECK_NEAR(triangle.a.x, 0.5, kTolerance);
+        CHECK_NEAR(triangle.b.x, 0.5, kTolerance);
+        CHECK_NEAR(triangle.c.x, 0.5, kTolerance);
+    }
+
+    Aabb farAway;
+    farAway.expand(glm::vec3(5.0f));
+    farAway.expand(glm::vec3(6.0f));
+    CHECK(box.trianglesNear(farAway).empty());
+    CHECK(Bvh().trianglesNear(nearRightFace).empty());
+}
