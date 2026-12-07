@@ -48,3 +48,15 @@ TEST_CASE(pushOutWithoutCollidersDoesNothing)
     CHECK_NEAR(result.x, 1000.0, kEpsilon);
     CHECK_NEAR(result.y, -1000.0, kEpsilon);
 }
+
+TEST_CASE(pushOutDoesNotEndInsideObstacleTouchingBoundary)
+{
+    // 벽에 붙은 장애물: 장애물에서 밀려나면 벽 밖이고, 벽 안으로 되돌리면 다시 장애물 안이 되는 자리
+    CircleColliders colliders;
+    colliders.boundary = {glm::vec2(0.0f), 10.0f};
+    colliders.obstacles = {{glm::vec2(9.0f, 0.0f), 1.5f}};
+
+    const glm::vec2 result = pushOut(glm::vec2(9.6f, 0.3f), kBodyRadius, colliders);
+    CHECK(glm::length(result) <= 9.5f + 1e-4f);                                  // 벽 안
+    CHECK(glm::length(result - glm::vec2(9.0f, 0.0f)) >= 2.0f - 1e-3f);          // 장애물 밖
+}
