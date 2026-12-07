@@ -76,6 +76,13 @@ void drawAssemblyPanel(const AssemblyPanelInfo& info, AssemblyPanelSettings& set
         ImGui::Separator();
         ImGui::Spacing();
 
+        ImGui::TextUnformatted("Inspection");
+        ImGui::Checkbox("X-ray casing (X)", &settings.xrayEnabled);
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
         ImGui::TextUnformatted("Engine Operation");
 
         if (info.engineRunning) {

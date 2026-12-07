@@ -50,6 +50,8 @@ uniform vec3 uBaseColor;
 uniform float uMetallic;
 uniform float uRoughness;
 uniform float uOpacity;
+// X-ray 정도(0 ~ 1). 정면은 투명하게, 윤곽은 진하게 남겨 외피의 모양이 보이게 한다 (프레넬).
+uniform float uXray;
 
 uniform sampler2D uBaseColorMap;     // sRGB 텍스처라 읽으면 선형 색이 나온다
 uniform int uHasBaseColorMap;        // 0 이면 텍스처를 쓰지 않는다
@@ -75,6 +77,9 @@ const float kSharpestHorizon = 0.03;    // 매끈한 금속에 비치는 지평�
 const float kTriplanarSharpness = 4.0;  // 클수록 세 투영 방향이 섞이는 경계가 좁다
 const float kGrainRoughness = 0.25;     // 텍스처의 어두운 줄(나뭇결)에 더하는 거칠기
 const float kGrainDarkLuminance = 0.06; // 이보다 어두운 텍스처 부분을 나뭇결 줄로 본다 (선형 밝기, 나무 텍스처 하위 30% 정도)
+const float kXrayFaceOpacity = 0.12;
+const float kXrayRimOpacity = 0.85;
+const float kXrayRimPower = 3.0;
 
 // ---------------------------------------------------------------- 텍스처
 
@@ -286,5 +291,7 @@ void main()
                  ambientLight(n, v, nDotV, albedo, roughness, f0, bounceIrradiance);
 
     color = toneMapAces(color * uExposure);
-    outColor = vec4(pow(color, vec3(1.0 / kGamma)), uOpacity);
+    float rim = pow(clamp(1.0 - nDotV, 0.0, 1.0), kXrayRimPower);
+    float opacity = uOpacity * mix(1.0, mix(kXrayFaceOpacity, kXrayRimOpacity, rim), uXray);
+    outColor = vec4(pow(color, vec3(1.0 / kGamma)), opacity);
 }

@@ -82,6 +82,8 @@ void App::run()
 void App::update()
 {
     handleKeys();
+    xray_.setEnabled(assemblySettings_.xrayEnabled);
+    xray_.update(timer_.deltaSeconds());
 
     const InputState input = sceneInput();
 
@@ -113,6 +115,11 @@ void App::handleKeys()
         showUi_ = !showUi_;
     }
     f1WasDown_ = f1Down;
+    const bool xDown = window_.isKeyDown(GLFW_KEY_X);
+    if (xDown && !xWasDown_) {
+        assemblySettings_.xrayEnabled = !assemblySettings_.xrayEnabled;
+    }
+    xWasDown_ = xDown;
 }
 void App::render()
 {
@@ -134,7 +141,7 @@ void App::render()
         const Material material = engineRunning ? exhibit.material : displayMaterial(i);
 
         if (!engineRunning) {
-            renderer_.draw(*exhibit.mesh, material, model);
+            drawExhibit(i, *exhibit.mesh, material, model);
 
             continue;
         }
@@ -168,7 +175,7 @@ void App::render()
 
         } else {
             // 점화 플러그를 포함한 고정 부품은 기존 메시를 사용한다.
-            renderer_.draw(*exhibit.mesh, material, model);
+            drawExhibit(i, *exhibit.mesh, material, model);
         }
     }
 
@@ -474,4 +481,13 @@ Material App::displayMaterial(std::size_t index) const
         return material;
     }
     return highlighted(material, partInteraction_.isBlocked() ? kBlockedColor : kSelectedColor);
+}
+
+void App::drawExhibit(std::size_t index, const Mesh& mesh, const Material& material, const glm::mat4& model)
+{
+    if (xray_.amount() > 0.0f && isEngineShell(exhibits_.id(index))) {
+        renderer_.drawXray(mesh, material, model, xray_.amount());
+    } else {
+        renderer_.draw(mesh, material, model);
+    }
 }
