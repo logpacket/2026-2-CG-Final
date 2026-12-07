@@ -28,7 +28,6 @@ constexpr float kHighlightAmount = 0.45f;
 
 constexpr glm::vec3 kAssemblyPreviewColor{0.3f, 0.8f, 1.0f};
 constexpr float kAssemblyPreviewOpacity = 0.35f;
-
 constexpr float kExplodedGapMeters = 0.35f;
 constexpr float kSameDirectionThreshold = 0.95f;
 
@@ -45,19 +44,16 @@ float keyAxis(const Window& window, int positiveKey, int negativeKey)
 Material highlighted(Material material, const glm::vec3& color)
 {
     material.baseColor = glm::mix(material.baseColor, color, kHighlightAmount);
-
     return material;
 }
 
 }  // namespace
-
 App::App()
     : window_(kWindowWidth, kWindowHeight, kWindowTitle), imgui_(window_.handle()),
       exhibits_(exhibitSpecs(), room_.partsStandTopMeters(), room_.solidObjects()),
       lighting_(room_.lighting())
 {
     settings_.vsync = window_.isVSync();
-
     partInteraction_.rememberInitialTransforms(exhibits_);
 }
 
@@ -65,14 +61,11 @@ void App::run()
 {
     while (!window_.shouldClose()) {
         window_.pollEvents();
-
         if (window_.isMinimized()) {
             window_.waitEvents();  // 최소화 중에는 CPU 를 쓰지 않고 기다린다
             continue;
         }
-
         timer_.tick(glfwGetTime());
-
         imgui_.beginFrame();
 
         update();
@@ -80,7 +73,6 @@ void App::run()
         drawUi();
 
         imgui_.endFrame();
-
         window_.swapBuffers();
     }
 }
@@ -106,31 +98,24 @@ void App::update()
     partInteraction_.update(input, cursorRay(input), exhibits_, settings_.collisionEnabled,
                             timer_.deltaSeconds());
 }
-
 void App::handleKeys()
 {
     if (imgui_.wantsKeyboard()) {
         return;
     }
-
     if (window_.isKeyDown(GLFW_KEY_ESCAPE)) {
         window_.requestClose();
     }
-
     const bool f1Down = window_.isKeyDown(GLFW_KEY_F1);
-
     if (f1Down && !f1WasDown_) {
         showUi_ = !showUi_;
     }
-
     f1WasDown_ = f1Down;
 }
-
 void App::render()
 {
     renderer_.beginFrame(cameraController_.camera(), lighting_, window_.framebufferSize(),
                          settings_.clearColor);
-
     room_.draw(renderer_);
 
     const auto displayTransforms = explodedDisplayTransforms();
@@ -201,7 +186,6 @@ void App::renderAssemblyPreview()
     const SceneObject& exhibit = exhibits_[*selected];
 
     Material material = exhibit.material;
-
     material.baseColor = kAssemblyPreviewColor;
     material.metallic = 0.0f;
     material.roughness = 0.6f;
@@ -212,7 +196,6 @@ void App::renderAssemblyPreview()
 std::vector<Transform> App::explodedDisplayTransforms() const
 {
     std::vector<Transform> displayTransforms;
-
     displayTransforms.reserve(exhibits_.size());
 
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
@@ -227,26 +210,21 @@ std::vector<Transform> App::explodedDisplayTransforms() const
     }
 
     std::map<PartId, std::size_t> indexById;
-
     std::vector<PartId> roots;
-
     roots.reserve(exhibits_.size());
 
     std::vector<glm::vec3> directions(exhibits_.size(), glm::vec3(0.0f));
-
     std::map<PartId, float> liftsByRoot;
     std::map<PartId, float> lowestByRoot;
 
     for (std::size_t i = 0; i < exhibits_.size(); ++i) {
         indexById.emplace(exhibits_.id(i), i);
-
         roots.push_back(partInteraction_.assembly().rootOf(exhibits_.id(i)));
 
         const Aabb bounds = worldBounds(exhibits_[i]);
 
         if (!bounds.isEmpty()) {
             const auto lowest = lowestByRoot.try_emplace(roots.back(), bounds.min.y).first;
-
             lowest->second = glm::min(lowest->second, bounds.min.y);
         }
     }
@@ -270,7 +248,6 @@ std::vector<Transform> App::explodedDisplayTransforms() const
         const std::size_t partIndex = part->second;
 
         const PartId& rootId = roots[partIndex];
-
         const auto root = indexById.find(rootId);
 
         if (root == indexById.end()) {
@@ -316,7 +293,6 @@ std::vector<Transform> App::explodedDisplayTransforms() const
         displayTransforms[partIndex].position += direction * distance;
 
         directions[partIndex] = direction;
-
         liftsByRoot.try_emplace(rootId, 0.0f);
     }
 
@@ -371,7 +347,6 @@ ui::AssemblyPanelInfo App::assemblyPanelInfo() const
     };
 
     ui::AssemblyPanelInfo info;
-
     const auto& slots = partInteraction_.assembly().slots();
 
     info.totalSlots = slots.size();
@@ -383,7 +358,6 @@ ui::AssemblyPanelInfo App::assemblyPanelInfo() const
         }
 
         const PartId& partId = slots[i].partId;
-
         const auto name = partNames.find(partId);
 
         info.remainingParts.push_back(name != partNames.end() ? name->second : partId);
@@ -403,13 +377,10 @@ void App::drawUi()
     if (!showUi_) {
         return;
     }
-
     ui::DebugPanelInfo info;
-
     info.fps = timer_.fps();
     info.frameMs = timer_.frameMilliseconds();
     info.framebufferSize = window_.framebufferSize();
-
     ui::drawDebugPanel(info, settings_);
 
     if (settings_.vsync != window_.isVSync()) {
@@ -439,7 +410,6 @@ void App::drawUi()
                 partInteraction_.startAutoAssembly(exhibits_, worldBounds(*solids[1]),
                                                    settings_.collisionEnabled);
             }
-
         } else if (assemblySettings_.disassembleAllRequested) {
             partInteraction_.startDisassembly(exhibits_);
         }
@@ -452,11 +422,9 @@ void App::drawUi()
         assemblySettings_.explodedAmount = 0.0f;
     }
 }
-
 InputState App::sceneInput() const
 {
     const InputState& input = window_.input();
-
     return imgui_.wantsMouse() ? withoutNewMouseInput(input) : input;
 }
 
@@ -465,7 +433,6 @@ glm::vec2 App::moveAxes() const
     if (imgui_.wantsKeyboard()) {
         return glm::vec2(0.0f);
     }
-
     return {keyAxis(window_, GLFW_KEY_D, GLFW_KEY_A), keyAxis(window_, GLFW_KEY_W, GLFW_KEY_S)};
 }
 
@@ -473,24 +440,18 @@ bool App::isRunning() const
 {
     return window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
 }
-
 Ray App::cursorRay(const InputState& input) const
 {
     const glm::mat4 viewProjection =
         cameraController_.camera().viewProjection(aspectRatio(window_.framebufferSize()));
-
     const glm::vec2 ndc = windowToNdc(input.cursorWindow, glm::vec2(window_.windowSize()));
-
     return rayThroughNdc(ndc, glm::inverse(viewProjection));
 }
-
 Material App::displayMaterial(std::size_t index) const
 {
     const Material& material = exhibits_[index].material;
-
     if (partInteraction_.selected() != index) {
         return material;
     }
-
     return highlighted(material, partInteraction_.isBlocked() ? kBlockedColor : kSelectedColor);
 }

@@ -26,9 +26,6 @@ constexpr glm::vec3 kSpringBase{-0.434871f, 3.045356f, 2.059865f};
 constexpr float kSpringHeight = 0.506004f;
 constexpr float kValveLift = 0.10f;
 
-constexpr float kMinRpm = 10.0f;
-constexpr float kMaxRpm = 180.0f;
-
 glm::mat4 rotateAround(const glm::vec3& center, float angle)
 {
     const glm::mat4 identity(1.0f);
@@ -126,7 +123,7 @@ void EngineAnimation::update(float deltaSeconds)
 
 void EngineAnimation::setRpm(float rpm)
 {
-    rpm_ = std::clamp(rpm, kMinRpm, kMaxRpm);
+    rpm_ = std::clamp(rpm, kMinEngineRpm, kMaxEngineRpm);
 }
 
 EngineMotion EngineAnimation::motion() const

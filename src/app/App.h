@@ -36,16 +36,13 @@ private:
     void handleKeys();
     void render();
     void drawUi();
-
     InputState sceneInput() const;
     glm::vec2 moveAxes() const;
     bool isRunning() const;
-
     Ray cursorRay(const InputState& input) const;
     Material displayMaterial(std::size_t index) const;
 
     void renderAssemblyPreview();
-
     ui::AssemblyPanelInfo assemblyPanelInfo() const;
     std::vector<Transform> explodedDisplayTransforms() const;
 
@@ -67,7 +64,6 @@ private:
 
     ui::DebugPanelSettings settings_;
     ui::AssemblyPanelSettings assemblySettings_;
-
     bool showUi_ = true;
     bool f1WasDown_ = false;
 };
